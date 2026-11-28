@@ -163,6 +163,18 @@ its ROM is missing, instead of blocking the whole pack. The page shows such a pa
 hash): the six ROMs alone give a pack without the record, the BIOS adds it, and the page's
 download equals the Python's byte for byte in both cases.
 
+## MegaFlashROM SCC+ SD image from the official Nextor kernels
+
+The FW packs' MEGA_FLASH_ROM record is the cartridge's 8 MB flash. A genuine image starts with
+Manuel Pazos's boot firmware, which may not be redistributed, so when none of the accepted
+images is in the store both builders make one: 8 MB of FFh with the official Nextor 2.1.4
+MegaFlashSDSCC kernel (1-slot or 2-slots, embedded in the page, kept in `Nextor/` for the
+Python) at 0x700000. Its SHA-1 is the last accepted one in each XML, so a genuine image or a
+user's own (`95cfb188...` for the 2-slot packs) is still preferred. Licence and hashes:
+`Nextor/README.md`. `test_nextor_synth.sh` checks both cases (no image: the synthesized one,
+ea48fb3d / b603e89e; genuine + own image present: those) with page == Python byte for byte; the
+page from before this change leaves both packs blocked on the same ROM folder.
+
 ## Drag and drop
 
 `test_dragdrop.js` (same NODE_PATH / CHROME as the other page tests): several files dropped on

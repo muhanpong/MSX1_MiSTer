@@ -15,6 +15,10 @@
   <fw name="MEGA_FLASH_ROM">
     <filename>mfrsd_2slot_nextor214.rom</filename>
     <SHA1>95cfb1886ea62a938fa4c9537e763490816ba266</SHA1>
+    <!-- 95cfb188 above: the user's own image (patched 2-slot kernel, recovery firmware, ROM disk),
+         preferred when present.  Fallback, always buildable: 8 MB FFh + the official Nextor 2.1.4
+         2-slots kernel at 0x700000, synthesized by both builders (Nextor/README.md). -->
+    <SHA1>b603e89ecec2896a4d4e1a32278e26b9d5f2ceee</SHA1>
   </fw>
   <fw name="MOONSOUND">
     <filename>yrw801.rom</filename>

@@ -85,7 +85,7 @@ Build packs from your own ROM dumps:
 - In a browser: [pack builder](https://muhanpong.github.io/MiSTer/packbuilder.html) (offline, no upload)
 - Or: put the ROMs in `tools/CreateMSXpack/ROM/` and run `tools/CreateMSXpack/createMSXpack.py`
 
-Copy the `.MSX` files to `games/MSX1/`. The FW pack carries the cartridge firmware (FM-PAC, GameMaster2, MegaFlashROM SCC+ SD, MoonSound `yrw801.rom`).
+Copy the `.MSX` files to `games/MSX1/`. The FW pack carries the cartridge firmware (FM-PAC, GameMaster2, MegaFlashROM SCC+ SD, MoonSound `yrw801.rom`, optionally the Y8960 BIOS). Without a MegaFlashROM SCC+ SD image of your own, the builders make one from the official Nextor 2.1.4 kernel (Nextor licence: free, non-commercial only; `tools/CreateMSXpack/Nextor/`): Nextor on the SD card, no boot menu.
 
 ## Build
 

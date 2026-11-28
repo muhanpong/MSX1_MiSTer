@@ -341,6 +341,38 @@ for dirpath, dirnames, filenames in os.walk(ROM_DIR):
         rom_hashes[file_hash(filepath)] = filepath
 
 
+# MegaFlashROM SCC+ SD flash images made from the official Nextor kernels shipped in
+# Nextor/ (see Nextor/README.md): 8 MB of FFh with the kernel at 0x700000.  The XMLs list
+# their SHA-1s last, so a genuine or a user's own image in ROM/ still wins.  Written once
+# into ROM/_synth/ (the ROM store is not in git); packbuilder.html makes the same bytes.
+NEXTOR_DIR   = 'Nextor'
+NEXTOR_SYNTH = [("Nextor-2.1.4.MegaFlashSDSCC.1-slot.ROM",  "mfrsd_nextor214_official_1slot.rom",  "ea48fb3d4f73a9046bfe82a3c94d738b6a903b4e"),
+                ("Nextor-2.1.4.MegaFlashSDSCC.2-slots.ROM", "mfrsd_nextor214_official_2slot.rom", "b603e89ecec2896a4d4e1a32278e26b9d5f2ceee")]
+
+def synth_nextor() :
+    for kernel, out, want in NEXTOR_SYNTH :
+        if want in rom_hashes :
+            continue
+        kpath = os.path.join(NEXTOR_DIR, kernel)
+        if not os.path.exists(kpath) :
+            continue
+        with open(kpath, "rb") as f :
+            k = f.read()
+        img = bytearray(b"\xFF" * 0x800000)
+        img[0x700000:0x700000 + len(k)] = k
+        got = hashlib.sha1(img).hexdigest()
+        if got != want :
+            print(f"Nextor: {out} came out {got}, expected {want}: not used")
+            continue
+        os.makedirs(os.path.join(ROM_DIR, "_synth"), exist_ok=True)
+        opath = os.path.join(ROM_DIR, "_synth", out)
+        with open(opath, "wb") as f :
+            f.write(img)
+        rom_hashes[want] = opath
+        print(f"Nextor: {opath} synthesized from {kernel}")
+
+synth_nextor()
+
 parseDir(XML_DIR_COMP)
 parseDir(XML_DIR_FW)
 

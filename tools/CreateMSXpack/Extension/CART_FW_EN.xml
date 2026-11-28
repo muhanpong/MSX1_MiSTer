@@ -18,6 +18,9 @@
     <!-- also accepted: the image openMSX pins for this cartridge (Nextor 2.1.0,
          SD driver v1.2).  The 2.1.4 image above is preferred when both are present. -->
     <SHA1>1621f623b834dc57cb2983f30b36bcc3ac56cafd</SHA1>
+    <!-- fallback, always buildable: 8 MB FFh + the official Nextor 2.1.4 1-slot kernel at 0x700000,
+         synthesized by both builders (Nextor/README.md).  No Pazos boot firmware, no ROM disk. -->
+    <SHA1>ea48fb3d4f73a9046bfe82a3c94d738b6a903b4e</SHA1>
   </fw>
   <fw name="MOONSOUND">
     <filename>yrw801.rom</filename>

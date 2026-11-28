@@ -65,7 +65,7 @@ const { chromium } = require('playwright-core');
     await p.waitForTimeout(1500);
     const c = await counters(p);
     check('files: seen / added / ignored', [c.seen, c.added, c.ignored], [3, 2, 1]);
-    check('files: hashes in the store', c.hashes, 2);
+    check('files: hashes in the store (+2 synthesized MFRSD images)', c.hashes, 4);
     check('after a load: #drop visible', await visible(p, 'drop'), true);
     check('files: page errors', errs, []);
     await p.close();
@@ -98,7 +98,7 @@ const { chromium } = require('playwright-core');
     //  9 files: dirA 4 (FM, GM2, VY010, readme), dirB 3, loose 2.  Wanted and new: FM, GM2,
     //  VY010, mfrsd, yrw801, y8960bas = 6.  Not used: readme, notes = 2.  Duplicate: dirB/GM2 = 1.
     check('dirs: seen / added / ignored / duplicates', [c.seen, c.added, c.ignored, c.dup], [9, 6, 2, 1]);
-    check('dirs: hashes in the store (with the earlier mu-pack)', c.hashes, 7);
+    check('dirs: hashes in the store (with the earlier mu-pack, +2 synthesized MFRSD images)', c.hashes, 9);
     check('dirs: CART_FW_EN state', c.fw, 'ready');
     check('dirs: drop area not left highlighted', await p.evaluate(() => document.getElementById('drop').classList.contains('hot')), false);
     check('dirs: page errors', errs, []);

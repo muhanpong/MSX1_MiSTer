@@ -30,7 +30,7 @@ open(T+'/romB/y8960bas.rom','wb').write(b)"
 #  the Python side, in scratch copies, hashing patched to read the marker
 for c in A B; do
   mkdir -p py$c/ROM
-  cp -r "$SRC/Extension" "$SRC/createMSXpack.py" py$c/
+  cp -r "$SRC/Extension" "$SRC/Nextor" "$SRC/createMSXpack.py" py$c/
   mkdir -p py$c/Computer
   cp rom$c/* py$c/ROM/
   python3 - py$c/createMSXpack.py <<'EOF'
