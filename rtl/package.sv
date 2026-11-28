@@ -10,7 +10,7 @@ typedef enum logic [3:0] {DEVICE_NONE, DEVICE_ROM, DEVICE_RAM, DEVICE_FDC,  DEVI
 typedef enum logic [2:0] {SUB_NONE, SUB_ROM, SUB_SCC, SUB_SCC2, SUB_FMPAC, SUB_GM2} subslot_dev_t;
 //  data_ID_t IS the FW pack's block ID: createMSXpack.py EXTENSIONS lists the same
 //  names in the same order.  Append only.
-typedef enum logic [3:0] {ROM_NONE, ROM_ROM, ROM_RAM, ROM_FDC, ROM_FMPAC, ROM_MFRSD, ROM_GM2, ROM_EMPTY, ROM_MOONSOUND, ROM_MUPACK } data_ID_t;
+typedef enum logic [3:0] {ROM_NONE, ROM_ROM, ROM_RAM, ROM_FDC, ROM_FMPAC, ROM_MFRSD, ROM_GM2, ROM_EMPTY, ROM_MOONSOUND, ROM_MUPACK, ROM_Y8960 } data_ID_t;
 typedef enum logic {MSX1,MSX2} MSX_typ_t;
 
 typedef logic [15:0] dev_typ_t;

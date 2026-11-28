@@ -26,6 +26,17 @@ tb_msx.sv holds the expected list.
   phase 0Fh done
 """
 import sys
+if len(sys.argv) > 2 and sys.argv[1] == 'fw':
+    #  a FW pack with one record, "Y8960_BIOS" (data ID 10, rtl/package.sv ROM_Y8960):
+    #  the 16-byte header of tools/CreateMSXpack/createMSXpack.py create_FW_block, then the image
+    rom = bytearray(b'\x00' * 0x20000)
+    rom[0:2] = b'AB'
+    for bank in range(16):
+        rom[bank * 0x2000 + 0x10] = bank
+    units = len(rom) >> 14
+    head = bytearray(b'MSX\x00') + bytes([10, units >> 8, units & 255]) + bytes(9)
+    open(sys.argv[2], 'wb').write(bytes(head) + bytes(rom))
+    sys.exit(0)
 if len(sys.argv) > 2 and sys.argv[1] == 'rom':
     rom = bytearray(b'\x00' * 0x20000)
     rom[0:2] = b'AB'

@@ -215,11 +215,14 @@ and lets its own chips play the rest:
 | OPM (YM2151) | upstream IKAOPM (`7Eh`/`7Fh`, `7FFBh`/`7FFCh`) |
 | timer (`B0h`-`B3h`), I/O enablers, mapper | upstream / `y8960_cart.sv` |
 
-- **How to use**: set `SLOT B` to `Y8960` and load the cartridge's BIOS as that slot's ROM
-  (the mapper is fixed; with no ROM loaded the slot is empty). The BIOS is `y8960bas.rom` from
+- **How to use**: set `SLOT B` to `Y8960` (the mapper is fixed). The BIOS is `y8960bas.rom` from
   [MSX Sound Suite Extension](https://github.com/madscient/MsxSoundSuiteExtension) releases
-  (personal use only, not redistributable, so it is not in any pack here). Software finds the
-  cartridge by the ROM header, so a ROM image has to be there. One Y8960, on SLOT B only
+  (personal use only, not redistributable, so it is not in any pack here). Put your own copy in
+  `tools/CreateMSXpack/ROM/` (or drop it in the pack builder page) and the FW pack carries it as
+  `Y8960_BIOS`: the upload then loads it into the slot by itself, with its 128 KB RAM behind it. A
+  file loaded on the OSD row `Load Y8960 BIOS ROM(opt)` takes its place. With neither the slot is
+  empty: software finds the cartridge by the ROM header, so an image has to be there. One Y8960,
+  on SLOT B only
 - **While a Y8960 is in a slot the Audio Card is an MSX-AUDIO**, whatever the OSD says (the
   MoonSound shares its OPL3 and is not available then). `C0h`/`C1h` answer once the cartridge's
   enabler (`7FFFh` bit 0) is set. The ADPCM sample RAM follows the MSX-AUDIO rule above

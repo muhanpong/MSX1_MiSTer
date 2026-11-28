@@ -295,6 +295,17 @@ module memory_upload
                                                 & ioctl_size[curr_conf == CONFIG_SLOT_A ? 2 : 3][24:0] < 25'h40000)
                                              ? 25'h40000 - ioctl_size[curr_conf == CONFIG_SLOT_A ? 2 : 3][24:0]
                                              : 25'd0;
+                                 end else if (cart_mapper == MAPPER_Y8960) begin
+                                    // Y8960 Cartridge with no file on its OSD row: its BIOS comes
+                                    // from the FW PACK ("Y8960_BIOS", 128 KB), like MU-PACK's ROM.
+                                    // A pack without the record leaves FIND_ROM through the same
+                                    // "not found" exits as any other firmware: the slot stays empty.
+                                    // The RAM banks (#16-31) follow it: pad to 256 KB.
+                                    data_id   <= ROM_Y8960;
+                                    save_addr <= ddr3_addr;
+                                    ddr3_addr <= 28'h2000000;      // FW Store base, as the default: arm below
+                                    ddr3_rd   <= 1'b1;
+                                    state     <= STATE_FIND_ROM;
                                  end else begin
                                     // No file for this ROM row.  Skip just this subslot and
                                     // keep walking -- an expanded slot may have devices in
@@ -439,6 +450,9 @@ module memory_upload
                   if ({fw_conf[0],fw_conf[1],fw_conf[2]} == {"M","S","X"}) begin
                      if (data_ID_t'(fw_conf[4]) == data_id) begin
                         data_size <= {fw_conf[5][2:0], fw_conf[6],14'h0};
+                        if (data_id == ROM_Y8960)
+                           x16_pad <= (25'h40000 > {fw_conf[5][2:0], fw_conf[6],14'h0})
+                                    ? 25'h40000 - {fw_conf[5][2:0], fw_conf[6],14'h0} : 25'd0;   // RAM banks #16-31
                         // Skip rest of 16-byte FW header.  +7 (NOT +8): the
                         // state machine itself is gated on (ddr3_ready & ~ddr3_rd),
                         // so STATE_FILL_RAM consumes one extra DDR3 read between
