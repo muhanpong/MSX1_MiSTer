@@ -182,6 +182,7 @@ def createFWpack(root, fileHandle) :
             fw_SHA1 = pick_sha(fw_SHA1s)
             fw_size = int(fw.find('size').text) if fw.find('size') is not None else None
             fw_skip = int(fw.find('skip').text) if fw.find('skip') is not None else None
+            fw_optional = fw.attrib.get("optional", "").lower() in ("1", "true", "yes")
             if fw_name in EXTENSIONS :
                 typ = EXTENSIONS.index(fw_name)
                 if fw_SHA1s :
@@ -200,6 +201,10 @@ def createFWpack(root, fileHandle) :
                             fileHandle.write(infile.read())
                         if size > fileSize :
                             fileHandle.write(bytes([0xFF] * (size - fileSize)))
+                    elif fw_optional :
+                        # optional="true" (the Y8960 BIOS: not redistributable): without it the
+                        # record is left out and the rest of the FW pack is still built
+                        print(f"  {fw_name}: {fw_filename} not found, optional record left out")
                     else :
                         fileHandle.close()
                         raise Exception(f"Skip: {filename} Not found ROM {fw_filename} SHA1:{'/'.join(fw_SHA1s)}")

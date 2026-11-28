@@ -152,6 +152,17 @@ cannot be obtained; a pack built that way is not guaranteed to run, so the slot,
 pack's pill and the log all keep saying so, and the build logs a warning. If the genuine
 file turns up later it quietly replaces the stand-in.
 
+## Optional FW records
+
+A `<fw ... optional="true">` record (today only `Y8960_BIOS`: the Y8960 Cartridge BIOS, which
+may not be redistributed, so the user supplies their own copy) is left out of the FW pack when
+its ROM is missing, instead of blocking the whole pack. The page shows such a pack as "partial"
+("1 optional ROM(s) missing") with a working download; createMSXpack.py prints
+"optional record left out". The extractor carries the flag as `"o":1`.
+`test_fwpack_optional.sh` checks it without a ROM store (stand-ins whose first bytes name their
+hash): the six ROMs alone give a pack without the record, the BIOS adds it, and the page's
+download equals the Python's byte for byte in both cases.
+
 ## Notes
 
 - ROMs are matched by SHA-1, never by filename, so a renamed dump still resolves.

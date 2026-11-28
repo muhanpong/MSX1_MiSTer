@@ -29,10 +29,11 @@
     <filename>mu-pack.rom</filename>
     <SHA1>e88ca790ab58e7709cd99cbbb23ff7d33631b71f</SHA1>
   </fw>
-  <fw name="Y8960_BIOS">
+  <fw name="Y8960_BIOS" optional="true">
     <!-- Y8960 Cartridge BIOS, 128 kB (madscient/MsxSoundSuiteExtension y8960bas.rom).  Personal use
          only, not redistributable: the pack is built from your own copy.  With it in the FW pack
-         SLOT B = Y8960 needs no file on the OSD row; a file loaded there takes its place. -->
+         SLOT B = Y8960 needs no file on the OSD row; a file loaded there takes its place.
+         optional="true": a missing BIOS leaves this record out, the rest of the FW pack is built. -->
     <filename>y8960bas.rom</filename>
     <SHA1>f8cea4f2e139d0cd98733c40ad52b080986de04d</SHA1>
   </fw>

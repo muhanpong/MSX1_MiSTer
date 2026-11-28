@@ -73,6 +73,8 @@ for f in sorted(glob.glob('Extension/*.xml')):
     fws = []
     for fw in r.findall('./fw'):
         e = {'name': fw.attrib['name']}
+        if fw.attrib.get('optional', '').lower() in ('1', 'true', 'yes'):
+            e['o'] = 1                 # optional record: a missing ROM leaves it out
         for tag, key, conv in (('filename','f',str), ('size','sz',int), ('skip','s',int)):
             x = fw.find(tag)
             if x is not None and x.text is not None:
