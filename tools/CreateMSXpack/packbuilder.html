@@ -1175,11 +1175,11 @@ function render(){
   $("synthList").innerHTML="";
   for(const [h,o] of synthed){
     const li=document.createElement("li"); li.title=h;
-    const t=document.createElement("span"); t.textContent=`${o.label} · ${(o.bytes.length>>10)}KB`;
+    const nm=document.createElement("span"); nm.textContent=`${o.label} · ${(o.bytes.length>>10)}KB`;   // not `t`: it would shadow the i18n function t()
     const b=document.createElement("button");
     b.className="btn btn-ghost btn-sm"; b.textContent=t("getRom");
     b.addEventListener("click",()=>offer(o.name,o.bytes));
-    li.append(t,b); $("synthList").appendChild(li);
+    li.append(nm,b); $("synthList").appendChild(li);
   }
   $("missingWrap").hidden=miss.size===0;
   $("missCount").textContent=miss.size?`(${miss.size})`:"";
