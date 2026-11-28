@@ -163,6 +163,15 @@ its ROM is missing, instead of blocking the whole pack. The page shows such a pa
 hash): the six ROMs alone give a pack without the record, the BIOS adds it, and the page's
 download equals the Python's byte for byte in both cases.
 
+## Drag and drop
+
+`test_dragdrop.js` (same NODE_PATH / CHROME as the other page tests): several files dropped on
+the first-run area through a real DataTransfer, and several directories (nested, a duplicate
+across directories, files no pack uses, the directory reader handing out two entries per call)
+dropped on the later area through FileSystemEntry look-alikes -- the path a real drop takes.
+A real OS drag cannot be scripted; these two halves cover the event wiring and the walk. A page
+that reads only the first batch of a directory fails it (6 of 9 files).
+
 ## Notes
 
 - ROMs are matched by SHA-1, never by filename, so a renamed dump still resolves.
