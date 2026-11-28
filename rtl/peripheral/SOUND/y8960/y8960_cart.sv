@@ -15,7 +15,9 @@
 //   timer, enablers  upstream
 //
 // What the reused chips do not have is given up: the per-channel pan registers, the
-// OPLL voice banks and the OPL2 waveform select.  The mixer volume registers
+// OPLL voice banks, the OPL2 waveform select and the Config ROM function of the system
+// controller (flash updater).  The system controller's detection part is here: software
+// finds the cartridge through I/O 40h-42h.  The mixer volume registers
 // (7FF7h-7FFAh, 7FFDh, 7FFEh) are kept: vol_* go to the core, which scales its chips
 // with them (PSG, OPLL, card, SCC); SSG2 and the OPM go through upstream's mixer.
 //
@@ -244,14 +246,16 @@ assign opll_mio_wr = mio_wr & (cpu_addr[3:1] == 3'b010);
 // ---------------------------------------------------------------------------------
 // Upstream blocks
 // ---------------------------------------------------------------------------------
-wire        bus_timer_cs, bus_opl2_cs, bus_opll_cs, bus_opm_cs;
+wire        bus_timer_cs, bus_opl2_cs, bus_opll_cs, bus_opm_cs, bus_sysctrl_cs;
 wire        bus_timer_ready, bus_ssg_ready, bus_opm_ready;
 wire  [7:0] bus_timer_rdata, bus_ssg_rdata, bus_opm_rdata, bus_decode_rdata;
 wire        bus_timer_rdata_en, bus_ssg_rdata_en, bus_opm_rdata_en, bus_decode_rdata_en;
 wire        timer_intr_n, opm_intr_n;
 
-assign bus_rdata    = bus_timer_rdata & bus_ssg_rdata & bus_opm_rdata & bus_decode_rdata;
-assign bus_rdata_en = bus_timer_rdata_en | bus_ssg_rdata_en | bus_opm_rdata_en | bus_decode_rdata_en;
+wire  [7:0] bus_sc_rdata;
+wire        bus_sc_rdata_en;
+assign bus_rdata    = bus_timer_rdata & bus_ssg_rdata & bus_opm_rdata & bus_decode_rdata & bus_sc_rdata;
+assign bus_rdata_en = bus_timer_rdata_en | bus_ssg_rdata_en | bus_opm_rdata_en | bus_decode_rdata_en | bus_sc_rdata_en;
 assign irq          = ~(timer_intr_n & opm_intr_n);
 
 //  The OPLL, OPL2 and SCC selects go to chips of the machine, which take the cycle
@@ -262,12 +266,60 @@ y8960_address_decode u_address_decode (
    .bus_ready(bus_ready), .bus_wdata(bus_wdata),
    .bus_rdata(bus_decode_rdata), .bus_rdata_en(bus_decode_rdata_en),
    .bus_timer_cs(bus_timer_cs), .bus_opll_cs(bus_opll_cs), .bus_opl2_cs(bus_opl2_cs),
-   .bus_ssg_cs(bus_ssg_cs), .bus_scc_cs(bus_scc_cs), .bus_opm_cs(bus_opm_cs), .bus_sysctrl_cs(),
+   .bus_ssg_cs(bus_ssg_cs), .bus_scc_cs(bus_scc_cs), .bus_opm_cs(bus_opm_cs), .bus_sysctrl_cs(bus_sysctrl_cs),
    .bus_timer_ready(bus_timer_ready), .bus_opll_ready(1'b1), .bus_opl2_ready(1'b1),
    .bus_ssg_ready(bus_ssg_ready), .bus_scc_ready(1'b1), .bus_opm_ready(bus_opm_ready),
    .bus_sysctrl_ready(1'b1),
    .memory_io_en(mixer_reg_en), .led()
 );
+
+// ---------------------------------------------------------------------------------
+// System controller, I/O 40h-4Fh (upstream doc/spec/system_controller.md): the part
+// software uses to find the cartridge (Y8960_Samples CANCAN: sc_detect).
+//   40h  write 80h switches the controller on (any other value off); on, it reads 7Fh
+//   41h  device select, on only: 02h = Y8960 selects it, another value deselects;
+//        selected, it reads FDh (~02h)
+//   42h  function select; selected, it reads FFh = no function.  The Config ROM
+//        Reader/Writer (function 01h, I/O 43h-47h: the cartridge's flash updater) is
+//        not here, so it is never reported and 43h-4Fh do not answer
+// An answer is given only while the cartridge is addressed, so other devices on the same
+// ports (the Panasonic switched I/O at 40h/41h) are not disturbed.
+// ---------------------------------------------------------------------------------
+logic sc_enable, sc_devsel;
+always_ff @(posedge clk) begin
+   if (reset) begin
+      sc_enable <= 1'b0;
+      sc_devsel <= 1'b0;
+   end else begin
+      if (bus_valid & bus_sysctrl_cs & bus_write & bus_address[3:0] == 4'h0)
+         sc_enable <= (bus_wdata == 8'h80);
+      if (~sc_enable)
+         sc_devsel <= 1'b0;
+      else if (bus_valid & bus_sysctrl_cs & bus_write & bus_address[3:0] == 4'h1)
+         sc_devsel <= (bus_wdata == 8'h02);
+   end
+end
+wire  sc_selected = sc_enable & sc_devsel;
+logic [7:0] sc_rdata_r;
+logic       sc_rdata_en_r;
+always_ff @(posedge clk) begin
+   if (reset) begin
+      sc_rdata_r    <= 8'hFF;
+      sc_rdata_en_r <= 1'b0;
+   end else if (bus_valid & bus_sysctrl_cs & ~bus_write &
+                ((bus_address[3:0] == 4'h0 & sc_enable) |
+                 (bus_address[3:0] == 4'h1 & sc_selected) |
+                 (bus_address[3:0] == 4'h2 & sc_selected))) begin
+      sc_rdata_en_r <= 1'b1;
+      sc_rdata_r    <= (bus_address[3:0] == 4'h0) ? 8'h7F :
+                       (bus_address[3:0] == 4'h1) ? 8'hFD : 8'hFF;
+   end else begin
+      sc_rdata_en_r <= 1'b0;
+      sc_rdata_r    <= 8'hFF;
+   end
+end
+assign bus_sc_rdata    = sc_rdata_r;
+assign bus_sc_rdata_en = sc_rdata_en_r;
 
 // I/O enablers: a copy of the decoder's own registers (7FF6h bit0; 7FFFh bits 0,1,2,7),
 // for the core.  Same write condition as the decoder.

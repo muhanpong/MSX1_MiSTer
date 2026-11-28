@@ -366,9 +366,10 @@ localparam CONF_STR = {
    // answer, not a CONF_STR flag.
    "H8H4F4,ROM,Load,33000000;",        // slot-level copy; the sub-slot page has its own (msx_config.sv)
    //  SLOT B = Y8960: the same file index, named for what it takes.  The BIOS is
-   //  optional (the chips work without it) and cannot ship with the core.  Shown
+   //  REQUIRED (no file: the upload skips the row and the slot stays empty; software
+   //  finds the cartridge by its "AB" header) and cannot ship with the core.  Shown
    //  in place of the row above (never both), so the rows below do not move.
-   "hEF4,ROM,Load Y8960 BIOS ROM(opt),33000000;",
+   "hEF4,ROM,Load Y8960 BIOS ROM,33000000;",
    CONF_STR_MAPPER_B,
    //  Disabled (D6), not hidden (H6), since 2026-10-05: with no SRAM the rows below
    //  stay in place, greyed, and Enter on them does nothing (Main_MiSTer menu.cpp:

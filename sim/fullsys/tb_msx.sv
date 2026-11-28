@@ -1506,7 +1506,7 @@ module tb;
    //  (hierarchical names cannot sit in an automatic initializer: wires)
    wire signed [9:0] yp_om = MSX.msx_slots.opll_mul_q, yp_sm = MSX.msx_slots.scc_mul_q;
    wire        [7:0] yp_pv = MSX.y8960_vol_ssg,        yp_cv = MSX.y8960_vol_opl2;
-   localparam int YP_N = 32;
+   localparam int YP_N = 43;
    logic [7:0] yp_want [YP_N] = '{
       8'h41, 8'h42, 8'h00, 8'h01, 8'h02,              // 1 slot memory
       8'h00, 8'hFF, 8'h87,                            // 2 enablers; C0h before the enabler
@@ -1515,7 +1515,9 @@ module tb;
       8'h10, 8'hA0, 8'hA1, 8'hA2, 8'hA3, 8'hA4, 8'hA5, 8'hA6, 8'hA7,   // 5 EOS, ADPCM RAM
       8'h5A, 8'hA5, 8'hFF, 8'h5A, 8'h41,              // 6 mapper RAM mode
       8'h12, 8'h34,                                   // 7 SCC wave RAM
-      8'h00};                                         // 8 OPM status
+      8'h00,                                          // 8 OPM status
+      8'hFF, 8'h7F, 8'hFD, 8'hFF, 8'hFF, 8'hFD, 8'hFF, 8'hFF,      // 11 system controller: baseline, 7Fh, FDh, FFh, other device, FDh, off, off
+      8'h00, 8'h05, 8'h06};                           // 11 7FFFh, 7FFFh, C0h idle status
    logic [7:0] yp_mask [YP_N] = '{
       8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF,
       8'hFF, 8'hFF, 8'hFF,
@@ -1524,7 +1526,9 @@ module tb;
       8'h10, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF,
       8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF,
       8'hFF, 8'hFF,
-      8'h03};
+      8'h03,
+      8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF,
+      8'hFF, 8'hFF, 8'h07};
    always @(posedge clk21m) begin
       yp_q2e <= yp_w2e; yp_q2f <= yp_w2f;
       if (yp_w2f & ~yp_q2f) begin

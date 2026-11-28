@@ -22,6 +22,7 @@ tb_msx.sv holds the expected list.
   phase 8  OPM             status at 7Fh
   phase 9  volumes         every multiplier of the machine's chips is x1
   phase 10 volumes         7FF7h-7FFAh, 7FFEh written: the multipliers follow
+  phase 11 CANCAN detect   the system controller (40h-42h), 7FFFh, the OPL2 idle status
   phase 0Fh done
 """
 import sys
@@ -134,6 +135,23 @@ phase(9)
 poke(0x7FF7, 0x40); poke(0x7FF8, 0x20); poke(0x7FF9, 0x10); poke(0x7FFA, 0x40); poke(0x7FFE, 0x40)
 phase(10)
 poke(0x7FF7, 0x80); poke(0x7FF8, 0x80); poke(0x7FF9, 0x80); poke(0x7FFA, 0x80); poke(0x7FFE, 0x80)
+#  phase 11: CANCAN's detection (hra1129 Y8960_Samples: sc_detect, try_slot), byte for byte
+#  in the same order.  The system controller at 40h-42h: 40h <- 80h reads 7Fh, 41h <- 02h
+#  reads FDh, 42h answers FFh (no Config ROM function here), another device ID or the
+#  enabler off stops the answers; then 7FFFh <- 78h reads 00, <- 7Dh reads 05 and the
+#  OPL2 status at C0h shows the idle pattern 06 in bits 2-0.
+phase(11)
+rep_in(0x40)                                             # nothing selected: the baseline
+out(0x40, 0x80); rep_in(0x40)                            # enabler key -> 7Fh
+out(0x41, 0x02); rep_in(0x41)                            # device 02h (Y8960) -> FDh
+rep_in(0x42)                                             # function select: no Config ROM -> FFh
+out(0x41, 0x03); rep_in(0x41)                            # another device: no answer
+out(0x41, 0x02); rep_in(0x41)                            # Y8960 again -> FDh
+out(0x40, 0x00); rep_in(0x40); rep_in(0x41)              # enabler off: no answers
+wr(0x04, 0x80)                                           # flags reset
+poke(0x7FFF, 0x78); rep_mem(0x7FFF)                      # bits 6-3 only: reads 00
+poke(0x7FFF, 0x7D); rep_mem(0x7FFF)                      # + OPL2, OPM: reads 05
+rep_in(0xC0)                                             # idle pattern 06 (bits 2-0)
 phase(0x0F)
 lab('end'); b(0x18, 0xFE)
 for pos, n, k in fix:

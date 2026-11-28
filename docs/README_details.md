@@ -230,10 +230,17 @@ and lets its own chips play the rest:
   turbo R PCM are not affected. With no cartridge every factor is exactly 1
 - **Timer**: counts in units of the cartridge's 42.95 MHz system clock, as the BIOS expects
   (the core clocks it at 21.48 MHz and steps it by two)
+- **System controller** (I/O `40h`-`42h`): the detection part programs use to find the
+  cartridge (HRA!'s sample *CANCAN* starts with it). `40h` <- `80h` switches it on and reads
+  `7Fh`; with it on, `41h` <- `02h` selects the Y8960 and reads `FDh`; `42h` then reads `FFh`
+  (no function). It answers only while it is addressed, so the Panasonic switched I/O on
+  `40h`/`41h` is not disturbed. Without the BIOS image in the slot there is no cartridge at all
+  and these ports do not answer either
 - **Not there**: the per-channel pan registers, the OPLL voice banks and the OPL2 waveform
-  select (the reused chips do not have them), and the system controller (I/O `40h`-`4Fh`, the
-  cartridge's flash updater). The OPLL voices are the YM2413's own; the cartridge's bank 0 is
-  a re-creation that differs slightly in 13 of the 15 melodic voices
+  select (the reused chips do not have them), and the system controller's Config ROM
+  function (I/O `43h`-`4Fh`, the cartridge's flash updater: `42h` never reports it). The OPLL
+  voices are the YM2413's own; the cartridge's bank 0 is a re-creation that differs slightly
+  in 13 of the 15 melodic voices
 - Checks: `sim/y8960/run.sh` (the wrapper alone; the core's 21.48 MHz clocking against
   upstream's 42.95 MHz), `sim/fullsys/yprobe/run.sh` (through the whole machine)
 
