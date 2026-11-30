@@ -300,7 +300,7 @@ module tb #(parameter int RELEASE_PH = 5);
     logic [7:0] last_99_w = 8'h00; bit second_byte = 0;     // R#2 detection: value then 82h
     int   run_len = 0; logic [7:0] run_first = 8'h00; bit run_ce = 0; logic [3:0] sreg = 4'd0;   // poll runs
     logic [7:0] run_ov_prev = 8'h00, run_ov_last = 8'h00; bit run_ov_ok = 0;                   // oracle peeks of the run
-    longint t_prev = -1, t_skip = 0, t_sim0 = 0; bit unlocked = 0;                                // pacing
+    longint t_prev = -1, t_skip = 0, t_sim0 = 0; bit unlocked = 0; logic [5:0] r17p = 6'd0; bit r17ai = 1;                                // pacing
     initial begin
         int f, rc; longint t; string rw; int port, val; logic [7:0] q;
         parse_dumps();
@@ -337,7 +337,9 @@ module tb #(parameter int RELEASE_PH = 5);
             //  or the RTL saw CE=1) -> until CE=0; else S#2 VR -> until VR=1; S#0 -> F=1.
             if (!(rw == "R" && port == 8'h99) && run_len != 0) begin
                 begin
-                    int w = 0; bit ok = 0;
+                    int w; bit ok;
+                    w = 0; ok = 0;   // (Verilator: an initialiser on this declaration ran once, not per run end --
+                                     //  ok stayed 1 from an earlier run and no poll ever waited, 2026-12-01)
                     io(0, 3'd1, 8'h00, q);
                     //  a VR loop that iterated started outside VBLANK: in the RTL it must
                     //  see a fresh VBLANK too (the oracle's CPU work between frames took
@@ -404,6 +406,12 @@ module tb #(parameter int RELEASE_PH = 5);
                 end else io(0, 3'(port - 8'h98), 8'h00, q);
             end
             if (rw == "W" && port == 8'h99 && !second_byte && 8'(val) == 8'h8F) sreg = last_99_w[3:0];   // R#15 written
+            //  indirect register writes (R#17 pointer, port 9Bh) can set R#15 too
+            if (rw == "W" && port == 8'h99 && !second_byte && 8'(val) == 8'h91) begin r17p = last_99_w[5:0]; r17ai = !last_99_w[7]; end
+            if (rw == "W" && port == 8'h9B) begin
+                if (r17p == 6'd15) sreg = 4'(val);
+                if (r17ai) r17p = r17p + 6'd1;
+            end
             if (want_flip < 0 && !dumping && !armed && dumped > 0) break;   // all dumps done
         end
         $fclose(f);
