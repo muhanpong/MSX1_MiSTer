@@ -1,6 +1,6 @@
 # V9968 VDP -- upstream sources, unmodified
 
-- Source: https://github.com/hra1129/V9968_Cartridge , commit 453d5f3 (v0.99.14, 2026-11-22; 2a99ac9 (v0.99) and 419d1ffd before that; first copied at 7820668b9f200ee745c6b01289f048e6a9981418, 2026-10-19),
+- Source: https://github.com/hra1129/V9968_Cartridge , commit 8451ede (v0.99.15, 2026-11-30; 453d5f3 (v0.99.14), 2a99ac9 (v0.99) and 419d1ffd before that; first copied at 7820668b9f200ee745c6b01289f048e6a9981418, 2026-10-19),
   path `fpga/V9968_Cartridge_TangNano20K/src/v9968/*.v` (the 21 RTL files; test benches, docs and demos not copied).
 - Author: Takayuki Hara (HRA!).  Licence: the header of every file (Japanese text is the formal one): redistribution
   of source keeps the notice; binary redistribution carries the notice in its documentation; no sale or commercial
@@ -212,3 +212,13 @@ fix = ours, taken), vdp_cpu_interface.v (interrupt block, see above).
 - Sprites: SP3 line 0 at the top, SP3 seam of the vertical wrap, SCREEN 8 EPAL = 0 SP3
   translucency, sprites over YJK (SCREEN 10-12), SpriteMode2 EPAL, collision Y, SPS locked.
 - SCREEN 10-12 border colour, FG4 commands, LMCM start TR, R#26/R#27 latch for the MSX2+ logo.
+
+## Upstream 8451ede (v0.99.15) merged (2026-12-01, user request)
+
+Only `vdp_timing_control_ssg.v` changed in the RTL (three-way merge, base 453d5f3, no conflict;
+ORIGIN.md5 holds its 8451ede sum).  The VRAM refresh request now comes 4 times a line at
+half_count 192/288/384/480 and a 5th at 576 outside the active area, instead of once at 384
+("too few DRAM refreshes"; upstream's own SDRAM controller and its Famista picture fix).  In
+this core sdram_tdm refreshes on its own and `vram_refresh` is left open, but the refresh still
+takes its CPU / command slot inside vdp_vram_interface, so CPU and command VRAM bandwidth drops
+by the same amount as on the cartridge.

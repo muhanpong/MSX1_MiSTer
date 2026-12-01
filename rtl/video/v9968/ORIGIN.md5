@@ -9,7 +9,7 @@ fca333efde9c0379921fc52d486a86b9  vdp_cpu_interface.v
 b9f26ff1a87d49acc277120ba910f7ce  vdp_sprite_select_visible_planes.v
 537055654d6356bf065d665a88165e2c  vdp_timing_control_screen_mode.v
 61025c1d4ed230852d709c5dbe6c0ef4  vdp_timing_control_sprite.v
-cb1efd718dbd3d8e436ccb42916946cb  vdp_timing_control_ssg.v
+84a659d375db10210f601ff45bbe7807  vdp_timing_control_ssg.v
 02873feafb77d67a4fb5021387aafdbe  vdp_timing_control.v
 af21ed4e75f8b4408ffed689df2ca27e  vdp_upscan_line_buffer.v
 301570bbd09b9873283890f5f01572f8  vdp_upscan.v
