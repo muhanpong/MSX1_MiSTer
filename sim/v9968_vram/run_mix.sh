@@ -18,10 +18,10 @@ python3 - "$O/mut/vdp_cpu_interface.v" <<'E'
 import sys
 p = sys.argv[1]; s = open(p).read()
 old = """		else if( ff_bus_valid ) begin
-			if( !ff_busy ) begin
+			if( !ff_busy && !w_color_write_hold ) begin
 				ff_bus_valid <= 1'b0;
 			end
-		end"""
+		end"""     # (v0.99.16: the R#44 hold joined the condition)
 if old not in s: sys.exit("mutant: anchor not found in vdp_cpu_interface.v (the latch moved?)")
 open(p, 'w').write(s.replace(old, """		else if( ff_bus_valid ) begin
 			ff_bus_valid <= 1'b0;
