@@ -206,6 +206,7 @@ module vdp (
 	wire				w_status_hsync;
 	wire				w_status_vsync;
 	wire				w_status_transfer_ready;
+	wire				w_color_write_hold;
 	wire		[7:0]	w_status_color;
 	wire		[8:0]	w_status_border_position;
 
@@ -307,6 +308,7 @@ module vdp (
 		.status_hsync								( w_status_hsync							),
 		.status_vsync								( w_status_vsync							),
 		.status_transfer_ready						( w_status_transfer_ready					),
+		.color_write_hold							( w_color_write_hold						),
 		.status_color								( w_status_color							),
 		.status_border_position						( w_status_border_position					),
 		.vram_access_mask							( w_vram_access_mask						),
@@ -465,6 +467,7 @@ module vdp (
 		.status_command_execute						( w_status_command_execute					),
 		.status_border_detect						( w_status_border_detect					),
 		.status_transfer_ready						( w_status_transfer_ready					),
+		.color_write_hold							( w_color_write_hold						),
 		.status_color								( w_status_color							),
 		.status_border_position						( w_status_border_position					),
 		.screen_mode								( w_screen_mode								),

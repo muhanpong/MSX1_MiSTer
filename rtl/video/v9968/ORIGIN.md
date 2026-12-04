@@ -1,6 +1,6 @@
 # V9968 VDP -- upstream sources, unmodified
 
-- Source: https://github.com/hra1129/V9968_Cartridge , commit 8451ede (v0.99.15, 2026-11-30; 453d5f3 (v0.99.14), 2a99ac9 (v0.99) and 419d1ffd before that; first copied at 7820668b9f200ee745c6b01289f048e6a9981418, 2026-10-19),
+- Source: https://github.com/hra1129/V9968_Cartridge , commit 48d867f (v0.99.16 df8a0f1, 2026-12-02; 8451ede (v0.99.15), 453d5f3 (v0.99.14), 2a99ac9 (v0.99) and 419d1ffd before that; first copied at 7820668b9f200ee745c6b01289f048e6a9981418, 2026-10-19),
   path `fpga/V9968_Cartridge_TangNano20K/src/v9968/*.v` (the 21 RTL files; test benches, docs and demos not copied).
 - Author: Takayuki Hara (HRA!).  Licence: the header of every file (Japanese text is the formal one): redistribution
   of source keeps the notice; binary redistribution carries the notice in its documentation; no sale or commercial
@@ -222,3 +222,16 @@ half_count 192/288/384/480 and a 5th at 576 outside the active area, instead of 
 this core sdram_tdm refreshes on its own and `vram_refresh` is left open, but the refresh still
 takes its CPU / command slot inside vdp_vram_interface, so CPU and command VRAM bandwidth drops
 by the same amount as on the cartridge.
+
+## Upstream df8a0f1 (v0.99.16) merged (2026-12-05, user request; origin/main 48d867f)
+
+Three files changed (three-way merge, base 8451ede, no conflict; ORIGIN.md5 holds their
+48d867f sums).  LMMC / HMMC / LFMC: a write to R#44 (port 99h 80h+44 or port 9Bh with
+R#17 = 44) while the command runs with TR = 0 is held (`color_write_hold`,
+vdp_command.v -> vdp_cpu_interface.v) until TR = 1 or the command ends.  Before, it was
+taken at once and overwrote the previous colour byte before it reached VRAM (upstream:
+kanji BASIC on an FPGA MSXtR in R800 mode).  In this core the hold keeps bus_ready low, so
+v9968_bus / msx.sv v99_pending turn it into WAIT for a paced CPU -- the same /WAIT as on
+the cartridge.  It matters here only with the OSD "R800 VDP access wait" below 8.66 us
+(None, 1.0-7.5 us), where the earlier note "the V9968 path cannot drop a request" was
+wrong for R#44 during these three commands.
