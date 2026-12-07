@@ -4,13 +4,13 @@
 
 ## 바로 쓰기
 
-1. `releases/MSX1_20261124a_sdram128v9968_ec79e13.rbf`를 `_Computer/`에 복사한다.
+1. `releases/MSX1_20261207a_sdram128v9968_b6886f8.rbf`를 `_Computer/`에 복사한다.
 2. 기계 팩·FW 팩을 넣는다([팩 만들기](#machine-and-fw-packs)).
 3. SDRAM이 필요하다. 128MB 권장(실기 확인).
 
 ## 이 브랜치
 
-- **V9968 VDP** — 모든 기계에서 V9968. VRAM 4MB(R#28–R#30 뱅크), 출력 31kHz. upstream v0.99.14 기준
+- **V9968 VDP** — 모든 기계에서 V9968. VRAM 4MB(R#28–R#30 뱅크), 출력 31kHz. upstream v0.99.16 기준
 - **주의** — v0.99.14부터 R#26/R#27은 쓰는 즉시 반영된다(줄 단위 래치 없음)
 - **Geo3D v2.0.0** — 포트 9Dh/9Fh. OSD `Geo3D fill`을 HMMV로 하면 SCREEN 8에서 약 2배 빠르다. 데모 롬은 매퍼를 `ASCII16X`로 고른다
 - **VDP 체크 툴 롬** — `releases/V9968_VDPTOOLS_20261124_688ab71.rom`. HRA!의 시험 프로그램 8종(MIT, © 2026 HRA!)을 메뉴에서 실행. A/Space 실행, B/ESC 복귀, 매퍼 auto. 소스는 `tools/vdptools/`
@@ -18,6 +18,8 @@
   - 카트리지의 SSG2·OPM·타이머·매퍼를 더하고, SSG1·OPLL·OPL2+ADPCM·SCC는 코어에 있는 PSG·OPLL·MSX-AUDIO·SCC가 맡는다
   - 꽂혀 있는 동안 `Audio Card`는 OSD 설정과 상관없이 MSX-AUDIO로 동작한다(MoonSound는 못 씀)
   - 없는 것: 채널별 팬, OPLL 음색 뱅크, OPL2 파형 선택, 시스템 컨트롤러의 플래시 갱신 기능(소프트웨어가 카트리지를 찾는 검출 부분은 있음)
+  - turbo R가 아닌 기계에서도 카트리지의 turbo R PCM(A4h/A5h, upstream v0.9.19)이 동작한다. 쓰기·재생만 되고 읽기는 응답하지 않으며, MUTE는 PCM만 끈다
+  - **스펙 테스터 롬** — `releases/Y8960_SPECTEST_20261207_71e30bb.rom`. BIOS 대신 OSD `Load Y8960 BIOS ROM(opt)`에 올리면 부팅 때 18개 항목(시스템 컨트롤러, 매퍼, RAM, SCC, OPL2·ADPCM, OPM, 타이머)을 PASS/FAIL로 보여 준다. BIOS 코드가 없는 새 코드라 자유롭게 배포 가능(0BSD). 소스는 `tools/y8960test/`
 - **OSD** — `VDP command speed`(V9968/V9938), `R800 VDP access wait`(기본 8.66µs, 98h–9Bh에만)
 - **upstream과 다른 점** — FH·인터럽트 규칙 등. 항목과 이유는 `rtl/video/v9968/ORIGIN.md`
 
@@ -25,7 +27,8 @@
 
 | rbf | 내용 | 상태 |
 |---|---|---|
-| **20261124a** `ec79e13` | V9968 v0.99.14, VRAM 4MB, Y8960 카트리지 | 128MB 실기 확인 (Y8960 미확인) |
+| **20261207a** `b6886f8` | V9968 v0.99.16, Y8960 검출(I/O 40h–42h)·FW 팩 BIOS·non-turbo-R PCM | 실기 미확인 |
+| 20261124a `ec79e13` | V9968 v0.99.14, VRAM 4MB, Y8960 카트리지 | 128MB 실기 확인 (Y8960 미확인) |
 | 20261113a `7e4e67a` | MSX-AUDIO 추가 | 실기 확인 |
 | 20261111a `45b8fb3` | V9968 v0.99 | JoyMega 3버튼 결함 — 쓰지 말 것 |
 | 20261029d `923140c` | OPL4 PCM engine3 | |
@@ -36,10 +39,11 @@
 
 - 32MB 보드는 기계 RAM이 최대 2MB다(4MB 팩도 2MB로 동작). 롬·RAM 영역: 128MB 보드 28MB, 64MB 32MB, 32MB 24MB
 - MSX1 기계도 MSX2 팔레트로 나온다
+- Y8960: ADPCM의 PCM_BSY가 Y8950 규칙을 따른다(R#07에 A1h를 쓰면 1). Y8960은 RESET을 먼저 적용해 0이어야 한다 — 스펙 테스터의 `PCM_BSY Y8960 rule`이 FAIL
 
 ## 라이선스
 
-V9968 RTL은 HRA!의 조건(**허가 없는 상업적 이용 금지**)을 따른다. Geo3D와 VDP 체크 툴의 시험 프로그램은 MIT.
+V9968 RTL은 HRA!의 조건(**허가 없는 상업적 이용 금지**)을 따른다. Geo3D와 VDP 체크 툴의 시험 프로그램은 MIT. Y8960 스펙 테스터는 0BSD.
 
 ---
 
@@ -48,8 +52,8 @@ V9968 RTL은 HRA!의 조건(**허가 없는 상업적 이용 금지**)을 따른
 **Sound**
 - **MoonSound (OPL4)** — FM + PCM, 2MB sample RAM. Needs `yrw801.rom` (FW pack) and a pack with the `MOONSOUND` record
 - **MSX-AUDIO (Y8950)** — OSD `Audio Card`. Ports C0h/C1h. No BIOS ROM. Not together with MoonSound
-- **Y8960 Cartridge** — hra1129's combo sound cart. `SLOT B` = `Y8960`, then load its BIOS `y8960bas.rom` (not included: personal use only). Adds SSG2, OPM, timer and mapper; the core's PSG, OPLL, MSX-AUDIO and SCC play the rest. The Audio Card is MSX-AUDIO while it is in
-- **turbo R PCM** — 8-bit PCM (ports A4h/A5h) on turbo R packs. The BIOS `PCMPLY` plays samples from RAM; CTRL+STOP stops it. Not yet: playing from VRAM, recording (`PCMREC`). No OSD volume
+- **Y8960 Cartridge** — hra1129's combo sound cart. `SLOT B` = `Y8960`; its BIOS `y8960bas.rom` (not included: personal use only) comes from the FW pack or the OSD row. Adds SSG2, OPM, timer, mapper and the system controller's detection ports; the core's PSG, OPLL, MSX-AUDIO and SCC play the rest. The Audio Card is MSX-AUDIO while it is in. Its turbo R PCM works on any machine. A spec test ROM (0BSD) is in `releases/`
+- **turbo R PCM** — 8-bit PCM (ports A4h/A5h) on turbo R packs, and write-only on any other pack with a Y8960 in a slot. The BIOS `PCMPLY` plays samples from RAM; CTRL+STOP stops it. Not yet: playing from VRAM, recording (`PCMREC`). No OSD volume
 - **SCC / SCC+** — IKASCC, two SCC+ at once
 - **MIDI** — MSX-MIDI at E8h–EFh on any machine, μ·PACK in slot B, MT32-pi on the USER port
 - **Mixer** — per-source volume ±8dB and mute, per-channel SCC mute (`Video & Audio settings`)

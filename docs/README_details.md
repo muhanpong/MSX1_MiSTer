@@ -19,7 +19,7 @@ standard OSD cheats, extended saves, and a number of VDP accuracy fixes.
 
 ### 바로 쓰기 / Quick start
 
-1. `releases/MSX1_20261124a_sdram128v9968_ec79e13.rbf`를 MiSTer의 `_Computer/`에 복사한다(현재판).
+1. `releases/MSX1_20261207a_sdram128v9968_b6886f8.rbf`를 MiSTer의 `_Computer/`에 복사한다(현재판).
    *Copy the current rbf to `_Computer/` on the MiSTer.*
 2. 기계 팩·FW 팩은 기존 코어와 같다(아래 MSX2의 [ROM BIOS](#rom-bios-1)). SDRAM 모듈이 필요하다. 128MB 보드를 권장한다(실기 확인). 64MB·32MB 보드도 동작하지만 32MB 보드에는 제한이 있다(아래 알려진 문제).
    *Machine and FW packs are the same as for the regular core (see [ROM BIOS](#rom-bios-1) under MSX2). An SDRAM module is required. A 128MB board is recommended (confirmed on the board); 64MB and 32MB boards work too, with a limit on 32MB (see Known issues).*
@@ -30,6 +30,8 @@ standard OSD cheats, extended saves, and a number of VDP accuracy fixes.
 
 - **V9968 VDP** — HRA!의 [V9968_Cartridge](https://github.com/hra1129/V9968_Cartridge) RTL을 내부 VDP로 쓰는 별도 빌드(Quartus 리비전 `MSX1_V9968`). 모든 기계 종류에서 V9968로 동작하고, VRAM 4MB(256KB × 16뱅크, R#28–R#30)는 SDRAM에 있으며, 출력은 31kHz다
   *A separate build (Quartus revision `MSX1_V9968`) with HRA!'s V9968 RTL as the internal VDP on every machine type; 4MB VRAM (16 banks of 256KB, R#28–R#30) in SDRAM; 31 kHz output.*
+- **upstream V9968 v0.99.16** (df8a0f1, 20261207a부터) — LMMC/HMMC/LFMC 실행 중 TR=0일 때의 R#44 쓰기를 WAIT로 보류(앞 바이트 유실 방지, R800 VDP 대기를 8.66us보다 짧게 둘 때 의미가 있음), v0.99.15의 VRAM 리프레시(한 줄 4–5회)
+  *upstream V9968 v0.99.16 (from 20261207a): an R#44 write while TR = 0 during LMMC / HMMC / LFMC waits instead of overwriting the previous byte (matters with the R800 VDP access wait below 8.66 us); v0.99.15's refresh, 4-5 times a line.*
 - **upstream V9968 v0.99.14** (453d5f3, 20261124a부터) — 4MB VRAM 뱅크(R#28 CPU, R#29 배경/스프라이트, R#30 명령 소스/목적지), V9958 표와 같은 명령 종료 상태, 인터럽트 정리(F/FH를 실시간으로 읽음), SP3·SCREEN 8·YJK 스프라이트 수정
   *4MB VRAM banks (R#28 CPU, R#29 background / sprites, R#30 command source / destination), command end state as the V9958's table, interrupt rework (F / FH read live), SP3 / SCREEN 8 / YJK sprite fixes.*
   - **주의: R#26/R#27은 이제 줄 단위로 래치되지 않고 쓰는 즉시 반영된다**(V9958·openMSX와 같음). 라인 인터럽트에서 가로 스크롤을 바꾸는 소프트는 쓰는 시각에 따라 결과가 달라진다
@@ -95,7 +97,9 @@ v0.99.14 병합 뒤에도 위의 FH 규칙 두 가지는 이 코어 쪽 것을 �
 
 | 파일 / File | 내용 / Contents | 비고 / Note |
 |---|---|---|
-| **`MSX1_20261124a_sdram128v9968_ec79e13.rbf`** | 현재판: upstream V9968 v0.99.14, VRAM 4MB, Y8960 카트리지(`SLOT B` = `Y8960`, BIOS 별도)<br>*current: V9968 v0.99.14, 4MB VRAM, the Y8960 cartridge (BIOS not included)* | 128MB 보드 실기 확인, Y8960은 미확인<br>*confirmed on a 128MB board; Y8960 not yet checked* |
+| **`MSX1_20261207a_sdram128v9968_b6886f8.rbf`** | 현재판: upstream V9968 v0.99.16(df8a0f1: LMMC/HMMC/LFMC 중 TR=0일 때 R#44 쓰기를 WAIT로 보류, v0.99.15 리프레시), Y8960 시스템 컨트롤러 검출(I/O 40h–42h), Y8960 BIOS를 FW 팩에서 로드, turbo R가 아닌 기계의 Y8960 PCM(A4h/A5h)<br>*current: V9968 v0.99.16 (an R#44 write while TR = 0 in LMMC / HMMC / LFMC waits; v0.99.15 refresh), the Y8960's detection ports 40h-42h, its BIOS from the FW pack, its PCM on non-turbo-R machines* | SEED 41, worst setup +0.031 ns, md5 7b7c0813. 실기 미확인<br>*not yet checked on the board* |
+| **`Y8960_SPECTEST_20261207_71e30bb.rom`** | Y8960 스펙 테스터(0BSD, `tools/y8960test/`). BIOS 자리에 올리면 부팅 때 18개 항목 PASS/FAIL<br>*Y8960 spec test ROM (0BSD): load it in place of the BIOS, 18 tests at boot* | openMSX FS-A1GT 18/18 PASS |
+| `MSX1_20261124a_sdram128v9968_ec79e13.rbf` | 이전판: upstream V9968 v0.99.14, VRAM 4MB, Y8960 카트리지(`SLOT B` = `Y8960`, BIOS 별도)<br>*previous: V9968 v0.99.14, 4MB VRAM, the Y8960 cartridge (BIOS not included)* | 128MB 보드 실기 확인, Y8960은 미확인<br>*confirmed on a 128MB board; Y8960 not yet checked* |
 | `MSX1_20261113a_sdram128v9968_7e4e67a.rbf` | MSX-AUDIO 추가(OSD `Audio Card`: MoonSound / MSX-AUDIO / None), `JoyMega Buttons`가 Slot A 카트리지 종류와 설정 비트를 같이 쓰던 문제 수정<br>*MSX-AUDIO added; the `JoyMega Buttons` option no longer shares a setting bit with the slot A cartridge type* | 실기 확인 / confirmed on the board |
 | `MSX1_20261111a_sdram128v9968_45b8fb3.rbf` | upstream V9968 v0.99(2a99ac9), 16번째 스프라이트, R800 OTIR 첫 바이트 간격, JoyMega 수정<br>*V9968 v0.99, the 16th sprite, R800 OTIR first-byte spacing, the JoyMega fix* | **JoyMega를 3버튼으로 두면 Slot A 카트리지 종류가 바뀜 — 20261113a 이후를 쓸 것**<br>***Its 3-button JoyMega setting changes the slot A cartridge type — use 20261113a or later*** |
 | `MSX1_20261029d_sdram128v9968_923140c.rbf` | PCM engine3, V9968 FH 수정, Geo3D HMMV 옵션<br>*engine3, the V9968 FH fix, the Geo3D HMMV option* | |
@@ -120,6 +124,8 @@ V9968 RTL 파일 헤더는 HRA!의 3조항 조건을 따른다(**허가 없는 �
   *Part of the SDRAM belongs to the V9968's VRAM, so the general area (ROMs, machine RAM, MoonSound samples) is 28MB on a 128MB board, 32MB on a 64MB board and 24MB on a 32MB board. The largest setup (a 4MB machine + MoonSound + two 8MB carts) is about 24.4MB, so **on a 32MB board the machine RAM is capped at 2MB** (a 4MB pack runs with 2MB).*
 - MSX1 기계도 MSX2 표준 팔레트로 표시된다
   *MSX1 machines show the MSX2 standard palette.*
+- Y8960의 ADPCM PCM_BSY(상태 bit 0)가 Y8950 규칙을 따른다: R#07에 A1h를 쓰면 1이 된다. Y8960은 RESET을 먼저 적용해 0이어야 한다(스펙 테스터 `PCM_BSY Y8960 rule` FAIL 예상)
+  *The Y8960's ADPCM PCM_BSY (status bit 0) follows the Y8950: writing A1h to R#07 sets it. The Y8960 applies RESET first and should read 0 (the spec test's `PCM_BSY Y8960 rule` is expected to FAIL).*
 
 ---
 
@@ -244,6 +250,19 @@ and lets its own chips play the rest:
   function (I/O `43h`-`4Fh`, the cartridge's flash updater: `42h` never reports it). The OPLL
   voices are the YM2413's own; the cartridge's bank 0 is a re-creation that differs slightly
   in 13 of the 15 melodic voices
+- **turbo R PCM** (upstream v0.9.19): on a pack that is not a turbo R, a Y8960 in a slot turns on
+  the machine's PCM at `A4h`/`A5h` as the cartridge has it -- writes and playback only, the
+  ports do not answer reads, and MUTE (`A5h` bit 1, 0 after reset) silences the PCM alone. On a
+  turbo R pack the machine's own PCM is used as before. The cartridge's 1-bit sound port is
+  the machine's PPI click, already there (`sim/turbor_pcm/run.sh`)
+- **Known difference**: PCM_BSY (status bit 0) is set by R#07 START as written, the Y8950's
+  rule; the Y8960 applies RESET first, so `A1h` should leave it 0
+- **Spec test ROM**: `tools/y8960test/` (0BSD, no BIOS code; release
+  `Y8960_SPECTEST_20261207_71e30bb.rom`). Loaded on the OSD row in place of the BIOS, it runs
+  18 tests at boot -- system controller, I/O enabler 2, the mapper (ROM banks, 6-bit bank
+  number, regions, RAM read-only / RAM mode, SCC bank), closed ports, OPL2 status and timer 1,
+  ADPCM RAM 256 KB, the PCM_BSY rule, OPM timer A, MSX-TIMER -- and prints PASS / FAIL.
+  openMSX FS-A1GT: 18 / 18; the same image on a plain SCC or ASCII8 mapper fails 12 / 16
 - Checks: `sim/y8960/run.sh` (the wrapper alone; the core's 21.48 MHz clocking against
   upstream's 42.95 MHz), `sim/fullsys/yprobe/run.sh` (through the whole machine)
 
