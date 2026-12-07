@@ -13,6 +13,10 @@
 //   SCC              the SCC of the cartridge's slot
 //   OPM              upstream IKAOPM + its wrapper
 //   timer, enablers  upstream
+//   turbo R PCM      (upstream v0.9.19) the machine's turbor PCM: on a turbo R pack the
+//                    machine's own; on any other pack A4h/A5h as the cartridge's,
+//                    write-only, MUTE silencing the PCM alone (msx.sv pcm_cart)
+//   1-bit sound      (upstream v0.9.19) the machine's PPI click already sounds
 //
 // What the reused chips do not have is given up: the per-channel pan registers, the
 // OPLL voice banks, the OPL2 waveform select and the Config ROM function of the system

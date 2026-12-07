@@ -1763,6 +1763,7 @@ turbor turbor
    .clk(clk21m),
    .reset(reset),
    .en(turbor_en),
+   .pcm_cart(y8960_present & ~turbor_en),     // the Y8960's PCM (upstream v0.9.19) on other machines
    .ce_3m58(ce_3m58_p),
    .a(a),
    .din(d_from_cpu),

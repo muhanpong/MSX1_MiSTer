@@ -277,7 +277,7 @@ always_ff @(posedge clk) begin
 end
 
 turbor TR (
-   .clk(clk), .reset(reset), .en(1'b1), .ce_3m58(ce_3m58),
+   .clk(clk), .reset(reset), .en(1'b1), .pcm_cart(1'b0), .ce_3m58(ce_3m58),
    .a(a), .din(d_from_cpu), .mreq_n(mreq_n), .iorq_n(iorq_n), .rd_n(rd_n), .m1_n(m1_n),
    .iowr_stb(iowr_stb), .main_rom0(a[15:14] == 2'b00), .mem_ov(tr_ov), .io_sel(s_sel), .dout(s_dout),
    .set_stb(1'b0), .set_r800(1'b0), .r800(s1990_r800), .dram(s_dram),

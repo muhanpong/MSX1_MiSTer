@@ -2,7 +2,14 @@
 //
 //  Register behaviour follows openMSX (MSXS1990, MSXE6Timer, MSXTurboRPCM,
 //  MSXTurboRPause); BIOS entry definitions follow the MSX BIOS reference.
-//  Everything here is dormant while `en` is 0: no ports, no overlay, no mute.
+//  Everything here is dormant while `en` is 0: no ports, no overlay, no mute --
+//  except the PCM with `pcm_cart` (below).
+//
+//  pcm_cart (2026-12-07): the A4h/A5h PCM as the Y8960 Cartridge has it from upstream
+//  v0.9.19 (src/tr_pcm, cartridge build BUILTIN = 0), for a machine without the turbo R
+//  features: writes and playback only, no read-back (the ports do not answer), and its
+//  MUTE bit (A5h bit 1, 0 after reset) silences the PCM itself, not the whole machine.
+//  With `en` on, the turbo R's own PCM is used as before.
 //
 //    E4h/E5h  S1990: register select / data.  Reg 6 bit 5: 1 = Z80, 0 = R800;
 //             bit 6: 1 = ROM mode, 0 = DRAM mode.  60h after reset.
@@ -36,6 +43,7 @@ module turbor
    input  logic        clk,           // clk21m
    input  logic        reset,
    input  logic        en,
+   input  logic        pcm_cart,      // the Y8960's PCM: A4h/A5h write-only, MUTE = PCM only
    input  logic        ce_3m58,       // 3.58 MHz enable, stopped while the machine is paused
    //  CPU bus (Z80 levels, active low)
    input  logic [15:0] a,
@@ -55,7 +63,7 @@ module turbor
    output logic        r800,
    output logic        dram,
    //  PCM
-   output logic  [7:0] pcm_dac,       // unsigned, 80h = silence
+   output logic  [7:0] pcm_dac,       // unsigned, 80h = silence (the audible value)
    output logic        mute_all,
    //  PCMPLY hardware player (see pcm_play.sv)
    input  logic [211:0] cpu_reg,      // active core's register export
@@ -78,7 +86,8 @@ module turbor
 wire io     = en & ~iorq_n & m1_n;
 wire p_s19  = io & (a[7:1] == 7'b1110_010);     // E4h/E5h
 wire p_tmr  = io & (a[7:1] == 7'b1110_011);     // E6h/E7h
-wire p_pcm  = io & (a[7:1] == 7'b1010_010);     // A4h/A5h
+wire pcm_on = en | pcm_cart;
+wire p_pcm  = pcm_on & ~iorq_n & m1_n & (a[7:1] == 7'b1010_010);     // A4h/A5h
 //  A7h is decoded even with the features OFF, and then reads 00 (= PAUSE not
 //  pressed).  A turbo R firmware polls it in its interrupt handler --
 //  `1A0F in a,(#a7) / rrca / jr nc` -- and bit 0 set sends it into
@@ -88,8 +97,9 @@ wire p_pcm  = io & (a[7:1] == 7'b1010_010);     // A4h/A5h
 //  made every GT/ST pack unbootable with a black screen.  A machine with no
 //  pause hardware answering "not paused" is the harmless reading.
 wire p_pau  = ~iorq_n & m1_n & (a[7:0] == 8'hA7);
-assign io_sel = ~rd_n & (p_s19 | p_tmr | p_pcm | p_pau);
+assign io_sel = ~rd_n & (p_s19 | p_tmr | (p_pcm & en) | p_pau);
 wire wr     = iowr_stb & en;
+wire wr_pcm = iowr_stb & pcm_on;
 
 //  ------------------------------------------------------------------ BIOS overlay
 //  DO NOT REMOVE THE CHGCPU/GETCPU STUB while the hand-over copies registers.
@@ -225,6 +235,9 @@ logic [4:0] pcm_st  = 5'd0;
 logic [7:0] hold    = 8'h80;
 logic       pend    = 1'b0;                     // BUFF: D/A takes dval on the next tick
 logic       muted_w = 1'b0;                     // MUTE applies once A5h has been written
+logic [7:0] dac_r   = 8'h80;                    // the D/A value
+//  pcm_cart: MUTE (pcm_st[1] = 0, the reset state) silences the PCM alone
+assign pcm_dac = (pcm_cart & ~en & ~pcm_st[1]) ? 8'h80 : dac_r;
 wire        pcm_tick = ce_3m58 && pcm_pre == 8'd227;
 localparam [7:0] PCM_IN = 8'h80;                // no audio input
 wire  [7:0] smp  = pcm_st[4] ? hold : PCM_IN;
@@ -237,34 +250,34 @@ always_ff @(posedge clk) begin
       pcm_st  <= 5'd0;
       hold    <= 8'h80;
       pend    <= 1'b0;
-      pcm_dac <= 8'h80;
+      dac_r <= 8'h80;
       muted_w <= 1'b0;
    end else begin
       if (pcm_tick) pcm_cnt <= pcm_cnt + 2'd1;
       if (pcm_tick & pend) begin
-         pcm_dac <= dval;
+         dac_r <= dval;
          pend    <= 1'b0;
       end
-      if (wr & p_pcm & ~a[0]) begin
+      if (wr_pcm & p_pcm & ~a[0]) begin
          pcm_cnt <= 2'd0;
          dval    <= din;
          if (pcm_st[1]) begin
             if (pcm_st[0]) pend    <= 1'b1;
-            else           pcm_dac <= din;
+            else           dac_r <= din;
          end
       end
-      if (wr & p_pcm & a[0]) begin
+      if (wr_pcm & p_pcm & a[0]) begin
          pcm_st  <= din[4:0];
          muted_w <= 1'b1;
          if (pcm_st[0] & ~din[0]) begin
-            pcm_dac <= dval;
+            dac_r <= dval;
             pend    <= 1'b0;
          end
          if (~pcm_st[4] & din[4]) hold <= PCM_IN;
       end
       //  The player owns the D/A while it runs; the CPU is parked, so no A4h/A5h
       //  write can be in flight at the same time.
-      if (pcm_dac_we) pcm_dac <= pcm_val;
+      if (pcm_dac_we) dac_r <= pcm_val;
    end
 end
 assign mute_all = en & muted_w & ~pcm_st[1];
