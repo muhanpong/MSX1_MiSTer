@@ -184,6 +184,26 @@ dropped on the later area through FileSystemEntry look-alikes -- the path a real
 A real OS drag cannot be scripted; these two halves cover the event wiring and the walk. A page
 that reads only the first batch of a directory fails it (6 of 9 files).
 
+Also in it (2026-12-16): a collection ZIP with a folder inside as one real File (the members are
+read, a text file is ignored); KDE Dolphin's mix, the Files next to `text/uri-list`, `text/plain`
+and an `x-kde` type (the files are read, no error line); and drops that bring links but no File.
+Dolphin hands the browser only links for KIO places that are not local files -- `smb://`,
+`sftp://`, the inside of an archive (`zip:/`), search results, recent files -- and the page now
+says so and names the schemes, instead of doing nothing; `file://` links without a File (a
+browser that did not pass them) get a hint to use the pick buttons.  The page before that change
+fails exactly those two checks.
+
+## Every FW pack, page against Python
+
+`test_fwpack_all.sh` (same environment): the four `Extension/CART_FW_*.xml` packs in nine cases
+-- every ROM present; the optional Y8960 BIOS missing; only the second MegaFlashROM image of the
+1-slot packs; and each required ROM missing in turn -- 36 builds.  Both builders must build a
+pack or both not; built, page and Python byte for byte equal; the records the XML lists in its
+order (first SHA-1 unless the case says otherwise); and each record's data ID one that
+`rtl/peripheral/slots/memory_upload.sv` reads (FDC 3, FM_PAC 4, MEGA_FLASH_ROM 5, GM2 6,
+MOONSOUND 8, MU_PACK 9, Y8960_BIOS 10).  `MUT=1` runs it on a page that treats the optional
+record as required, which must fail (the four `noopt` builds).
+
 ## Notes
 
 - ROMs are matched by SHA-1, never by filename, so a renamed dump still resolves.

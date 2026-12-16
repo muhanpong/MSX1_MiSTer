@@ -347,6 +347,8 @@ ko:{
   zipNoEnd:"ZIP 끝 레코드 없음", encrypted:"암호가 걸려 있음", badMethod:n=>"지원하지 않는 압축 방식 "+n,
   noDeflate:"이 브라우저가 deflate를 풀지 못함", badLocal:"지역 헤더가 어긋남",
   noGzip:"이 브라우저가 gzip을 풀지 못함", gzFail:"gzip 해제 실패", zipRead:"ZIP을 읽지 못함", inflateFail:"압축 해제 실패",
+  noFilesUri:s=>`파일이 아니라 링크만 받았습니다(${s}). Dolphin의 원격(smb·sftp)·압축 파일 안·검색·최근 항목에서 끌어오면 이렇게 됩니다. 로컬 폴더에 복사한 뒤 끌어오거나 [파일 선택]·[폴더 선택] 버튼을 쓰세요.`,
+  noFilesLocal:"브라우저가 파일을 넘겨주지 않았습니다. [파일 선택]·[폴더 선택] 버튼으로 골라 주세요.", noFiles:"놓은 것 중에 파일이 없습니다.",
   diskLen:n=>`디스크 ROM 길이 ${n}`, hbLen:n=>`HB-F1XD ROM 길이 ${n}`,
   mysize:"MYSIZE 자리가 다릅니다", hbTail:"HB-F1XD 끝 64바이트가 비어 있지 않습니다",
   device:"장치", unforced:k=>`강제 지정 해제 · ${k}`,
@@ -417,6 +419,8 @@ en:{
   zipNoEnd:"ZIP end record not found", encrypted:"encrypted", badMethod:n=>"unsupported compression method "+n,
   noDeflate:"this browser cannot inflate deflate data", badLocal:"local header mismatch",
   noGzip:"this browser cannot decompress gzip", gzFail:"gzip decompression failed", zipRead:"could not read the ZIP", inflateFail:"decompression failed",
+  noFilesUri:s=>`Only links arrived, not files (${s}). Dolphin does this for remote places (smb, sftp), the inside of an archive, search results and recent files. Copy them to a local folder first, or use Choose files / Choose folder.`,
+  noFilesLocal:"The browser passed no files. Pick them with Choose files / Choose folder.", noFiles:"Nothing in the drop was a file.",
   diskLen:n=>`disk ROM length ${n}`, hbLen:n=>`HB-F1XD ROM length ${n}`,
   mysize:"the MYSIZE location differs", hbTail:"the last 64 bytes of the HB-F1XD ROM are not empty",
   device:"device", unforced:k=>`Forced slot cleared · ${k}`,
@@ -487,6 +491,8 @@ ja:{
   zipNoEnd:"ZIPの終端レコードがありません", encrypted:"暗号化されています", badMethod:n=>"未対応の圧縮方式 "+n,
   noDeflate:"このブラウザはdeflateを展開できません", badLocal:"ローカルヘッダが一致しません",
   noGzip:"このブラウザはgzipを展開できません", gzFail:"gzipの展開に失敗", zipRead:"ZIPを読めません", inflateFail:"展開に失敗",
+  noFilesUri:s=>`ファイルではなくリンクだけが届きました（${s}）。Dolphin でリモート（smb・sftp）、アーカイブの中、検索結果、最近使った項目からドラッグするとこうなります。ローカルのフォルダーにコピーしてからドラッグするか、［ファイルを選択］・［フォルダを選択］を使ってください。`,
+  noFilesLocal:"ブラウザがファイルを渡しませんでした。［ファイルを選択］・［フォルダを選択］で選んでください。", noFiles:"ドロップされたものにファイルがありません。",
   diskLen:n=>`ディスクROMの長さ ${n}`, hbLen:n=>`HB-F1XD ROMの長さ ${n}`,
   mysize:"MYSIZEの位置が異なります", hbTail:"HB-F1XD ROMの末尾64バイトが空ではありません",
   device:"デバイス", unforced:k=>`強制指定を解除 · ${k}`,
@@ -1093,6 +1099,16 @@ async function addFiles(list){
   if(list.length) lastRes={first:list[0].name, more:list.length-1, seen, added, ignored, skipped, dup, notes};
   render();
 }
+//  A drop that brought no file.  File managers hand over a URI list; KDE Dolphin's KIO
+//  places (smb://, sftp://, zip:/ inside an archive, baloosearch:/, recentlyused:/, ...) are
+//  not local files, so the browser passes the links and no File.  Say which it was.
+function noFilesWhy(uris){
+  const u=uris.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!s.startsWith("#"));
+  const other=[...new Set(u.map(s=>(s.match(/^([a-z][\w+.-]*):/i)||[])[1]).filter(s=>s&&s.toLowerCase()!=="file"))];
+  if(other.length) return t("noFilesUri",other.map(s=>s+":").join(", "));
+  if(u.length) return t("noFilesLocal");
+  return t("noFiles");
+}
 async function entriesFrom(dt){
   const out=[], walk=async (entry,path)=>{
     if(entry.isFile) await new Promise(r=>entry.file(f=>{out.push(f);r();},r));
@@ -1366,7 +1382,14 @@ $("pickDir").addEventListener("click",()=>dirInput.click());
 for(const drop of [$("drop"),$("hero")]){
   ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("hot");}));
   ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("hot");}));
-  drop.addEventListener("drop",async e=>{ e.preventDefault(); log(t("reading")); addFiles(await entriesFrom(e.dataTransfer)); });
+  drop.addEventListener("drop",async e=>{ e.preventDefault();
+    //  Read everything the DataTransfer holds now: it is empty after the first await.
+    const dt=e.dataTransfer, uris=Array.from(dt.types||[]).includes("text/uri-list")?dt.getData("text/uri-list"):"";
+    log(t("reading"));
+    const list=await entriesFrom(dt);
+    if(list.length){ addFiles(list); return; }
+    log(noFilesWhy(uris),true);
+  });
 }
 $("heroFiles").addEventListener("click",()=>fileInput.click());
 $("heroDir").addEventListener("click",()=>dirInput.click());

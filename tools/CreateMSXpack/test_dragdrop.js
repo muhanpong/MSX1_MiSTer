@@ -104,6 +104,70 @@ const { chromium } = require('playwright-core');
     check('dirs: page errors', errs, []);
     await p.close();
   }
+  const logs = (p) => p.evaluate(() => [...document.getElementById('log').children].map(d => (d.className === 'err' ? 'ERR ' : '') + d.textContent));
+  const dropDT = (p, id, build) => p.evaluate(([id, build]) => {
+    const dt = new DataTransfer();
+    (new Function('dt', 'mk', 'zip', build))(dt, mk, zip);
+    document.getElementById(id).dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, [id, build]);
+
+  // ---- 3. a collection ZIP (stored, with a folder inside) as one real File ----
+  {
+    const { p, errs } = await fresh();
+    await dropDT(p, 'hero', `
+      const f = async n => new Uint8Array(await mk(n).arrayBuffer());
+      return Promise.all(['FM_PAC_EN.ROM','GM2.ROM','VY010.ROM'].map(f)).then(([a,g,v]) => {
+        const z = zip([{name:'coll/FM_PAC_EN.ROM',data:a},{name:'coll/sub/GM2.ROM',data:g},{name:'VY010.ROM',data:v},
+                       {name:'readme.txt',data:new TextEncoder().encode('x')}]);
+        dt.items.add(new File([z], 'collection.zip'));
+        document.getElementById('hero').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      });`.replace('return Promise', 'Promise'));
+    await p.waitForTimeout(2000);
+    const c = await counters(p);
+    check('zip: seen / added / ignored', [c.seen, c.added, c.ignored], [4, 3, 1]);
+    check('zip: page errors', errs, []);
+    await p.close();
+  }
+
+  // ---- 4. KDE Dolphin's mix: the files plus text/uri-list, text/plain, an x-kde type ----
+  {
+    const { p, errs } = await fresh();
+    await dropDT(p, 'hero', `
+      dt.items.add(mk('FM_PAC_EN.ROM')); dt.items.add(mk('GM2.ROM'));
+      dt.setData('text/uri-list', 'file:///home/u/roms/FM_PAC_EN.ROM\\r\\nfile:///home/u/roms/GM2.ROM\\r\\n');
+      dt.setData('text/plain', '/home/u/roms/FM_PAC_EN.ROM /home/u/roms/GM2.ROM');
+      dt.setData('application/x-kde4-urilist', 'file:///home/u/roms/FM_PAC_EN.ROM');`);
+    await p.waitForTimeout(1500);
+    const c = await counters(p);
+    check('dolphin mix: seen / added', [c.seen, c.added], [2, 2]);
+    check('dolphin mix: no error line', (await logs(p)).filter(l => l.startsWith('ERR')), []);
+    check('dolphin mix: page errors', errs, []);
+    await p.close();
+  }
+
+  // ---- 5. links only, not files (Dolphin: smb:// place, inside an archive) ----
+  {
+    const { p, errs } = await fresh();
+    await dropDT(p, 'hero', `
+      dt.setData('text/uri-list', 'smb://nas/roms/FM_PAC_EN.ROM\\r\\nzip:/home/u/roms.zip/GM2.ROM\\r\\n');`);
+    await p.waitForTimeout(800);
+    const l = (await logs(p)).filter(l => l.startsWith('ERR'));
+    check('links only: an error line naming smb: and zip:', l.length === 1 && /smb:/.test(l[0]) && /zip:/.test(l[0]), true);
+    check('links only: page errors', errs, []);
+    await p.close();
+  }
+
+  // ---- 6. local file:// links but no File (a browser that did not pass them) ----
+  {
+    const { p, errs } = await fresh();
+    await dropDT(p, 'hero', `dt.setData('text/uri-list', 'file:///home/u/roms/FM_PAC_EN.ROM\\r\\n');`);
+    await p.waitForTimeout(800);
+    const l = (await logs(p)).filter(l => l.startsWith('ERR'));
+    const want = await p.evaluate(() => t('noFilesLocal'));
+    check('file links only: the noFilesLocal line', l, ['ERR ' + want]);
+    check('file links only: page errors', errs, []);
+    await p.close();
+  }
   await b.close();
   console.log(fail ? `RESULT FAIL: drag and drop (${fail})` : 'RESULT PASS: drag and drop');
   process.exit(fail ? 1 : 0);
