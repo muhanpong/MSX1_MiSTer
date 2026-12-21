@@ -82,6 +82,30 @@ Setup. Checked on 2026-12-21 from a clean clone (Verilator 5.052, GHDL 6.0, node
   and GHDL from source there.
 - **Node >= 20** (playwright-core needs it): from NodeSource or nvm, not apt (24.04's apt node is 18).
 - sjasmplus needs its submodules (`--recursive`), else `LuaBridge/LuaBridge.h` is missing.
+- Found in a cloud session on 2026-12-21 (Ubuntu 24.04, 4 cores, 16 GB, root):
+  - **apt's Verilator 5.020 runs a-d but not `run_gates.sh`**: every gate stops at its build,
+    `sim/sdram_tdm/sdram_chk.sv:88: Unsupported tristate construct`. Verilator 5.052 from source
+    builds and passes them (`git clone --depth 1 -b v5.052 https://github.com/verilator/verilator`;
+    apt `autoconf flex bison help2man libfl-dev`; `autoconf && ./configure --prefix=<dir> && make
+    -j && make install`, about 6 minutes on 4 cores). With it and the compile cap below,
+    `run_gates.sh` gave GATES PASS (all six) at 2192943 in about 45 minutes.
+  - **apt's GHDL 4.1 declares `alu_q` twice in the T80s netlist**, so `rtl/cpu/cpuswap/sim/run.sh`
+    and `sim/fullsys/prep.sh` (hence `tools/check_pins.sh`) fail. GHDL 6.0.0's release tarball
+    works: `https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-ubuntu24.04-x86_64.tar.gz`.
+    Delete `sim/fullsys/gen/` after switching GHDL.
+  - **gawk**: the cpuswap bench uses `strtonum`; Ubuntu's default awk is mawk (`apt install gawk`).
+  - **16 GB is not enough for `sim/v9968_vram/run.sh` as it is**: it builds its 12 phases at once
+    with `-j 4` each (48 compilers at about 400 MB), and the OOM killer takes compilers, which
+    shows as build failures. Without editing the scripts: Verilator's makefile runs
+    `$(OBJCACHE) $(CXX)`, so `OBJCACHE=<script>` where the script takes one of N `flock` slots
+    and then `exec ccache "$@"` caps the compiles (N = 8 was fine).
+  - `tools/check_pins.sh`: `tools/pinmissing_baseline.txt` is sorted in another locale and `comm`
+    stops the script (`set -e`) here; compare the two lists sorted with `LC_ALL=C`.
+  - `deb.nodesource.com` and `cdn.playwright.dev` may be closed to the session; a preinstalled
+    node >= 20, `npm i playwright-core` and an existing Chromium (`CHROME=`) are enough.
+  - Stopping a bench through the process group of whatever started it can miss it: here
+    `run_gates.sh` had a group of its own, ran on and wrote into the next run's `OUT`. Start a
+    long bench with `setsid` and stop it by that session, and give each run its own `OUT`.
 ```
 sudo apt-get install -y verilator ghdl build-essential python3 git cmake          # 24.04+
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs
