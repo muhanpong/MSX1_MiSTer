@@ -28,7 +28,7 @@ never merged back (about 700 commits apart); take single fixes by hand.
 
 ## Open work (in order)
 
-1. **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
+1. **Done 2026-12-21 (sim only, not in an rbf yet).** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
    (`rtl/peripheral/turbor/turbor.sv`, input `pcm_cart`) bit 0 must mean 0 = double buffer,
    1 = single buffer, the other way round from the turbo R. Sources: upstream Y8960
    `src/tr_pcm/tr_pcm.v` (`ff_adda`), openMSX `src/memory/Y8960Cartridge.cc` (`Pcm::update`).

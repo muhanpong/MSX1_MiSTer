@@ -252,8 +252,11 @@ and lets its own chips play the rest:
   in 13 of the 15 melodic voices
 - **turbo R PCM** (upstream v0.9.19): on a pack that is not a turbo R, a Y8960 in a slot turns on
   the machine's PCM at `A4h`/`A5h` as the cartridge has it -- writes and playback only, the
-  ports do not answer reads, and MUTE (`A5h` bit 1, 0 after reset) silences the PCM alone. On a
-  turbo R pack the machine's own PCM is used as before. The cartridge's 1-bit sound port is
+  ports do not answer reads, and MUTE (`A5h` bit 1, 0 after reset) silences the PCM alone.
+  `A5h` bit 0 is the cartridge's: 0 = double buffer (the D/A takes an `A4h` value on the next
+  15.7 kHz tick), 1 = single buffer -- the other way round from the turbo R's BUFF (the
+  20261207a rbf still has the turbo R's meaning here). On a turbo R pack the machine's own PCM
+  is used as before. The cartridge's 1-bit sound port is
   the machine's PPI click, already there (`sim/turbor_pcm/run.sh`)
 - **Known difference**: PCM_BSY (status bit 0) is set by R#07 START as written, the Y8950's
   rule; the Y8960 applies RESET first, so `A1h` should leave it 0

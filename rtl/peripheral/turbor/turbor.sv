@@ -9,6 +9,10 @@
 //  v0.9.19 (src/tr_pcm, cartridge build BUILTIN = 0), for a machine without the turbo R
 //  features: writes and playback only, no read-back (the ports do not answer), and its
 //  MUTE bit (A5h bit 1, 0 after reset) silences the PCM itself, not the whole machine.
+//  Its A5h bit 0 is the other way round from the turbo R's BUFF: 0 = double buffer (the
+//  D/A takes the value on the next counter tick), 1 = single buffer (at once) -- upstream
+//  tr_pcm.v `ff_adda`, openMSX Y8960Cartridge.cc `Pcm::update`.  So after reset (A5h = 0)
+//  the cartridge's PCM is double-buffered and the turbo R's is not.
 //  With `en` on, the turbo R's own PCM is used as before.
 //
 //    E4h/E5h  S1990: register select / data.  Reg 6 bit 5: 1 = Z80, 0 = R800;
@@ -17,7 +21,8 @@
 //             it (the tick grid keeps running); E6h = low byte, E7h = high byte.
 //    A4h      read: 2-bit counter at 3.579545 MHz / 228 (~15.7 kHz); write: 8-bit
 //             unsigned D/A value, clears the counter (grid keeps running).
-//    A5h      bit 0 BUFF (D/A takes the value on the next counter tick), bit 1 MUTE
+//    A5h      bit 0 BUFF (D/A takes the value on the next counter tick; pcm_cart: 0 =
+//             double buffer, see above), bit 1 MUTE
 //             (0 mutes ALL sound, once written), bit 2 FILT, bit 3 SEL, bit 4 SMPL
 //             (sample/hold); read: bit 7 comparator (sample >= D/A value), bits 4..0.
 //             There is no audio input: the sampled level is 80h.
@@ -239,6 +244,10 @@ logic [7:0] dac_r   = 8'h80;                    // the D/A value
 //  pcm_cart: MUTE (pcm_st[1] = 0, the reset state) silences the PCM alone
 assign pcm_dac = (pcm_cart & ~en & ~pcm_st[1]) ? 8'h80 : dac_r;
 wire        pcm_tick = ce_3m58 && pcm_pre == 8'd227;
+//  Double buffer on: the turbo R's BUFF is A5h bit 0 = 1, the cartridge's is bit 0 = 0.
+wire        cart_pcm = pcm_cart & ~en;
+wire        buff_now = pcm_st[0] ^ cart_pcm;    // as A5h stands
+wire        buff_new = din[0]    ^ cart_pcm;    // as the A5h write being made sets it
 localparam [7:0] PCM_IN = 8'h80;                // no audio input
 wire  [7:0] smp  = pcm_st[4] ? hold : PCM_IN;
 wire        comp = smp >= dval;
@@ -262,14 +271,14 @@ always_ff @(posedge clk) begin
          pcm_cnt <= 2'd0;
          dval    <= din;
          if (pcm_st[1]) begin
-            if (pcm_st[0]) pend    <= 1'b1;
-            else           dac_r <= din;
+            if (buff_now) pend  <= 1'b1;
+            else          dac_r <= din;
          end
       end
       if (wr_pcm & p_pcm & a[0]) begin
          pcm_st  <= din[4:0];
          muted_w <= 1'b1;
-         if (pcm_st[0] & ~din[0]) begin
+         if (buff_now & ~buff_new) begin       // double buffer off: the D/A takes dval now
             dac_r <= dval;
             pend    <= 1'b0;
          end

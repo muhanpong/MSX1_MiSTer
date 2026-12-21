@@ -19,7 +19,7 @@ MSX BIOS reference (map.grauw.nl `msxbios.php`).
 | E4h / E5h | S1990 register select / data.  Reg 6: bit 5 = 1 Z80, 0 R800; bit 6 = 1 ROM, 0 DRAM mode.  60h after reset.  Reg 5 reads 00h, 13/14/15 read 03h/2Fh/8Bh, others FFh. |
 | E6h / E7h | 16-bit up-counter at 3.579545 MHz / 14; any write clears it without moving the tick grid |
 | A4h | read: 2-bit counter at 3.579545 MHz / 228 (15.7 kHz); write: D/A value, clears the counter |
-| A5h | BUFF / MUTE / FILT / SEL / SMPL; read bit 7 = comparator.  MUTE=0 silences **all** sound, but only after A5h has been written (an MSX2+ BIOS never does) |
+| A5h | BUFF / MUTE / FILT / SEL / SMPL; read bit 7 = comparator.  MUTE=0 silences **all** sound, but only after A5h has been written (an MSX2+ BIOS never does).  BUFF = 1: the D/A takes an A4h value on the next counter tick.  With `pcm_cart` (a Y8960 on a machine without the turbo R features) bit 0 is the cartridge's, the other way round: 0 = double buffer, 1 = single buffer; MUTE silences the PCM alone |
 | A7h | read bit 0 = pause key state (each Pause press toggles); write bit 0 pause LED, bit 1 hardware pause enable, bit 7 turbo LED.  Hardware pause = bit 1 and key → `msx_pause` |
 | 002Dh (slot 0-0) | 03h |
 | 0180h CHGCPU | `D3 E5 C9` — the fetch arms a one-shot so this `OUT (E5h),A` takes the BIOS format (A = LED 0 0 0 0 0 m m) |
