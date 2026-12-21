@@ -258,8 +258,12 @@ and lets its own chips play the rest:
   20261207a rbf still has the turbo R's meaning here). On a turbo R pack the machine's own PCM
   is used as before. The cartridge's 1-bit sound port is
   the machine's PPI click, already there (`sim/turbor_pcm/run.sh`)
-- **Known difference**: PCM_BSY (status bit 0) is set by R#07 START as written, the Y8950's
-  rule; the Y8960 applies RESET first, so `A1h` should leave it 0
+- **PCM_BSY** (status bit 0): with a Y8960 in a slot R#07 RESET applies first, so `A1h` / `81h`
+  leave it 0; the MSX-AUDIO card keeps the Y8950's rule (START as written, `A1h` sets it).
+  The 20261207a rbf still has the Y8950's rule for both (fixed in the source 2026-12-21,
+  `sim/msx_audio/run_pcmbsy.sh`). Note: the cartridge from v0.9.17 (upstream 12bd170) and
+  openMSX from 749125099 take START as written again, the Y8950's rule; the core keeps the
+  earlier one by choice
 - **Spec test ROM**: `tools/y8960test/` (0BSD, no BIOS code; release
   `Y8960_SPECTEST_20261207_71e30bb.rom`). Loaded on the OSD row in place of the BIOS, it runs
   18 tests at boot -- system controller, I/O enabler 2, the mapper (ROM banks, 6-bit bank

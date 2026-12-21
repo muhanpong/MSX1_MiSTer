@@ -2672,6 +2672,7 @@ ymf278b_top #(
     .fm_vol         (fm_vol),
     //  MSX-AUDIO: the ADPCM shares the PCM mute and trim rows of the OSD.
     .audio_mode_i     (msxaudio_en),
+    .y8960_i        (y8960_present),      // the Y8960's PCM_BSY rule on the card's ADPCM
     .ya_sdram_i     (dbg_pcm_base_set),   // the pack reserved the MoonSound area: 256 KB sample RAM there
     .adpcm_mute     (pcm_mute),
     .adpcm_vol      (pcm_vol),

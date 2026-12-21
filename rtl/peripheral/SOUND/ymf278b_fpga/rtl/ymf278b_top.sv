@@ -57,6 +57,8 @@ module ymf278b_top #(
     input  wire        ya_sdram_i,    // MSX-AUDIO sample RAM: 1 = 256 KB in the SDRAM (the MoonSound's RAM area
                                       // is reserved in this pack), 0 = the 2**YA_RAM_AW block RAM.  Quasi-static.
     input  wire        audio_mode_i,  // quasi-static, from clk21m; changes only inside a reset
+    input  wire        y8960_i,       // a Y8960 Cartridge in a slot (quasi-static, from clk21m): the
+                                      // ADPCM's PCM_BSY takes R#07 RESET first (y8950_addon)
     input  wire        adpcm_mute,
     input  wire  [3:0] adpcm_vol,  // OSD ADPCM trim, same ladder as pcm_vol (adpcm_post())
 
@@ -87,6 +89,8 @@ module ymf278b_top #(
 always_ff @(posedge clk) begin audio_mode_s1 <= audio_mode_i; audio_mode <= audio_mode_s1; end
 (* preserve *) logic ya_sdram_s1 = 1'b0, ya_sdram = 1'b0;
 always_ff @(posedge clk) begin ya_sdram_s1 <= ya_sdram_i; ya_sdram <= ya_sdram_s1; end
+(* preserve *) logic y8960_s1 = 1'b0, y8960 = 1'b0;
+always_ff @(posedge clk) begin y8960_s1 <= y8960_i; y8960 <= y8960_s1; end
 
 
 // ─── OPL3 core (gtaylormb opl3.sv) ───────────────────────────────────
@@ -457,6 +461,7 @@ y8950_addon u_y8950 (
     .clk       (clk),
     .rst_n     (rst_n & audio_mode),
     .tick      (ya_tick),
+    .y8960     (y8960),
     .addr      (ya_latch),
     .wdata     (io_data_in),
     .wr        (ya_wr),

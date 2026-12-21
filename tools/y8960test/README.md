@@ -49,4 +49,10 @@ openMSX 22.0-244, Panasonic FS-A1GT: 18 / 18 PASS.  Negative controls, the same 
 `-romtype KonamiSCC`: 12 FAIL (only the bank, SCC and closed-port tests pass), as `ASCII8`:
 16 FAIL.
 
+Test 15 and openMSX (2026-12-21): 22.0-244 is between openMSX 913003062 (22.0-219, PCM_BSY
+takes RESET first on a Y8960) and 749125099 (22.0-253, START as written again, as the cartridge
+does from v0.9.17). By its source (not run), openMSX from 22.0-253 fails test 15 at the A1h
+check (detail `01 01 02`). The core keeps the earlier rule by choice and passes it
+(`sim/msx_audio/run_pcmbsy.sh`).
+
 Build: `./build.sh` (sjasmplus, python3).

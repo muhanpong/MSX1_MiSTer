@@ -33,7 +33,12 @@ never merged back (about 700 commits apart); take single fixes by hand.
    1 = single buffer, the other way round from the turbo R. Sources: upstream Y8960
    `src/tr_pcm/tr_pcm.v` (`ff_adda`), openMSX `src/memory/Y8960Cartridge.cc` (`Pcm::update`).
    Update `sim/turbor_pcm/run.sh` (add a buffered / unbuffered case for each mode).
-2. **Y8960 PCM_BSY rule**: `rtl/peripheral/SOUND/msx_audio/y8950_addon.sv` line ~211 sets
+2. **Done 2026-12-21 (sim only, not in an rbf yet), by the user's choice against the current
+   upstream**: the cartridge from v0.9.17 (upstream 12bd170, 2026-11-22) and openMSX from
+   749125099 (22.0-253) take START as written again, the Y8950's rule; test 15 passed on openMSX
+   22.0-244, between 913003062 and that revert. Kept here: RESET first with a Y8960 in a slot
+   (`y8960_i` into `ymf278b_top`, `sim/msx_audio/run_pcmbsy.sh`).
+   **Y8960 PCM_BSY rule**: `rtl/peripheral/SOUND/msx_audio/y8950_addon.sv` line ~211 sets
    PCM_BSY from R#07 START as written (the Y8950). With a Y8960 in a slot, RESET applies
    first: writing A1h must leave it 0. Needs a mode input; the MSX-AUDIO card keeps the Y8950
    rule. `tools/y8960test` test 15 checks it (openMSX passes it, the core is expected to fail).

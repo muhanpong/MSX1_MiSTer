@@ -18,12 +18,16 @@
 // the data port with `addr` = the register latch; `busy` is high from the request until the
 // operation is done (a sample RAM access can take a few clocks), `rdata` is valid when busy
 // falls.  The status port has no side effects: read `status` directly.
+//
+// `y8960`: a Y8960 Cartridge is in a slot (this is then the cartridge's OPL2 + ADPCM).  The one
+// difference kept for it: PCM_BSY (status bit 0) takes R#07 RESET first (see the R#07 write).
 `default_nettype none
 
 module y8950_addon (
     input  wire        clk,
     input  wire        rst_n,
     input  wire        tick,          // one pulse per sample period (3.579545 MHz / 72)
+    input  wire        y8960,         // a Y8960 Cartridge in a slot (quasi-static): PCM_BSY rule
 
     input  wire  [7:0] addr,
     input  wire  [7:0] wdata,
@@ -208,7 +212,14 @@ always_ff @(posedge clk) begin
             end
         end
         8'h07: begin
-            st[0] <= c_data[7];                              // PCM BSY
+            //  PCM BSY.  The Y8950 takes START as written, with RESET too (openMSX issue
+            //  #1124), so A1h / 81h set it.  With a Y8960 in a slot RESET applies first and
+            //  they leave it 0 (docs/CLOUD_HANDOFF.md open work 2, tools/y8960test test 15;
+            //  the cartridge up to v0.9.16 and openMSX 913003062).  The cartridge from
+            //  v0.9.17 (upstream 12bd170) and openMSX from 749125099 take START as written
+            //  again; this keeps the earlier rule by the user's choice (2026-12-21).
+            //  sim/msx_audio/run_pcmbsy.sh.
+            st[0] <= c_data[7] & ~(y8960 & c_data[0]);
             if (c_data[0]) begin                             // RESET
                 reg7 <= 8'h00;
                 mem_ptr <= '0;

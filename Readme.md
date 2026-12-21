@@ -39,7 +39,7 @@
 
 - 32MB 보드는 기계 RAM이 최대 2MB다(4MB 팩도 2MB로 동작). 롬·RAM 영역: 128MB 보드 28MB, 64MB 32MB, 32MB 24MB
 - MSX1 기계도 MSX2 팔레트로 나온다
-- Y8960: ADPCM의 PCM_BSY가 Y8950 규칙을 따른다(R#07에 A1h를 쓰면 1). Y8960은 RESET을 먼저 적용해 0이어야 한다 — 스펙 테스터의 `PCM_BSY Y8960 rule`이 FAIL
+- Y8960: ADPCM의 PCM_BSY가 Y8950 규칙을 따른다(R#07에 A1h를 쓰면 1). Y8960은 RESET을 먼저 적용해 0이어야 한다 — 스펙 테스터의 `PCM_BSY Y8960 rule`이 FAIL. 소스는 2026-12-21에 고쳤다(시뮬레이션 확인, rbf 미빌드)
 
 ## 라이선스
 

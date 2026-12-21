@@ -3,6 +3,7 @@
 module tb;
     logic clk = 0; always #5 clk = ~clk;
     logic rst_n = 0, tick = 0, wr = 0, rd = 0;
+    logic y8960 = 0;                       // the Y8950 personality: the model is openMSX's Y8950
     logic [7:0] addr = 0, wdata = 0;
     wire  [7:0] rdata, status;
     wire        busy, irq_n, fm_wr;
