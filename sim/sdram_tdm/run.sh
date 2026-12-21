@@ -4,11 +4,11 @@
 #  handshake, CPU in bank 0 rows 00 like a machine's BIOS/RAM), and negative
 #  controls that must each be caught.
 #    sim/sdram_tdm/run.sh [quick]          OUT=<dir>  P=<jobs>
-#  Verilator 5 (Homebrew first on PATH; the system one is 4.038).
+#  Verilator 5 (tools/env.sh puts TOOLS_PREFIX first on PATH; the system one here is 4.038).
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/tmp/sdram_tdm.$$}; mkdir -p "$O"
+. "$R/tools/env.sh"
+O=${OUT:-$SCRATCH/sdram_tdm.$$}; mkdir -p "$O"
 FAIL=0; fail() { echo "  FAIL: $*"; FAIL=1; }
 build() {  # name defines...
     local n=$1; shift

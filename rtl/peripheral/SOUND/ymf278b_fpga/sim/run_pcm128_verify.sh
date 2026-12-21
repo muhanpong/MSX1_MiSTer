@@ -22,13 +22,13 @@
 #     The frame output a cycle later is covered by the golden byte identity.
 #     Then one mutant per split, each must be caught on its own check kind.
 #
-#  OUT=<dir> for the work files (default /tmp/pcm128_verify.$$), P=<jobs>.
-#  Put Homebrew first: the system verilator is 4.038.
+#  OUT=<dir> for the work files (default $SCRATCH/pcm128_verify.$$), P=<jobs>.
+#  tools/env.sh puts TOOLS_PREFIX (Verilator 5) first: the system verilator here is 4.038.
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../../../../../tools/env.sh"
 R=$HERE/..
-O=${OUT:-/tmp/pcm128_verify.$$}
+O=${OUT:-$SCRATCH/pcm128_verify.$$}
 P=${P:-32}
 mkdir -p "$O"
 FAIL=0

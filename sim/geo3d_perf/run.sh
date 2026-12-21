@@ -3,9 +3,9 @@
 #  tb_system.v stimulus (geo3d/sim/texdemo_sys.txt, made by run_demo_z80.py from GEO3DT.COM).
 #  STIM=<file> (default stim/texdemo_sys.txt; stim/tiny_sys.txt = geometry-only control)  OUT=<dir>  ARGS="+r20=0 +v9938=1 +frames=N ..."
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/tmp/geo3d_perf.$$}; mkdir -p "$O"
+. "$R/tools/env.sh"
+O=${OUT:-$SCRATCH/geo3d_perf.$$}; mkdir -p "$O"
 if [ ! -x "$O/obj/tb" ]; then
     verilator --binary --timing -j 4 -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-DECLFILENAME -Wno-TIMESCALEMOD \
         -Wno-CASEINCOMPLETE -Wno-PINCONNECTEMPTY -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-UNOPTFLAT \

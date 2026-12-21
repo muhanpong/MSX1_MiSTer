@@ -70,13 +70,34 @@ Facts worth knowing before touching the V9968:
 | `tools/y8960test`, `tools/vdptools` builds | sjasmplus, python3 | `SJASMPLUS=<path>` |
 | Docs, Readme, release notes | | |
 
-Setup (Ubuntu-like image):
+Setup. Checked on 2026-12-21 from a clean clone (Verilator 5.052, GHDL 6.0, node 24, sjasmplus
+1.24.1, playwright-core 1.66.1): quick checks a-d below PASS.
+- **Ubuntu 24.04 or later**: apt gives Verilator 5.020 (the minimum: `--timing`) and GHDL 4.1.
+  **Ubuntu 22.04's apt is too old** (Verilator 4.038, GHDL 1.0, node 12): build Verilator >= 5.020
+  and GHDL from source there.
+- **Node >= 20** (playwright-core needs it): from NodeSource or nvm, not apt (24.04's apt node is 18).
+- sjasmplus needs its submodules (`--recursive`), else `LuaBridge/LuaBridge.h` is missing.
 ```
-sudo apt-get install -y verilator ghdl build-essential python3 nodejs npm git cmake
-git clone --depth 1 https://github.com/z00m128/sjasmplus && make -C sjasmplus -j && export SJASMPLUS=$PWD/sjasmplus/sjasmplus
+sudo apt-get install -y verilator ghdl build-essential python3 git cmake          # 24.04+
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt-get install -y nodejs
+git clone --depth 1 --recursive --shallow-submodules https://github.com/z00m128/sjasmplus && make -C sjasmplus -j && export SJASMPLUS=$PWD/sjasmplus/sjasmplus
 mkdir -p ~/pw && (cd ~/pw && npm i playwright-core playwright && npx playwright install chromium)
 export NODE_PATH=~/pw/node_modules CHROME=$(ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1)
 ```
+Paths: the scripts take every tool and scratch location from `tools/env.sh` (sourced, not run),
+which finds the original PC's set-up when it is there and uses the PATH and `$TMPDIR` anywhere
+else. No other tracked script hard-codes a path of that PC (checked 2026-12-21).
+
+| Variable | Default here (original PC) | Default elsewhere |
+|---|---|---|
+| `TOOLS_PREFIX` (put first in PATH) | `/home/linuxbrew/.linuxbrew/bin` (Verilator 5) | nothing: the PATH as it is |
+| `SCRATCH` (big output; `OUT=` still wins) | `/data/_claude/tmp` | `$TMPDIR` or `/tmp` |
+| `SJASMPLUS` | the original PC's sjasmplus | `sjasmplus` on the PATH |
+| `Q` (Quartus bin) | Quartus Prime Lite 17.0 | where `quartus_sh` is on the PATH |
+| `MSX_PACK` (sim/fullsys machine pack) | the original PC's FS-A1GT 2 MB pack | none: the probes ask for one |
+
+Set `SJASMPLUS`, `Q` or `MSX_PACK` to an empty value to say there is none; the scripts that need
+it stop with a message. Check `verilator --version` yourself: it must be 5.020 or later.
 
 Quick checks that need nothing outside the repo:
 ```
@@ -91,6 +112,8 @@ OUT=/tmp/gates sim/v9968_vram/run_gates.sh                        # GATES PASS (
 
 - **rbf builds.** They need Quartus Prime Lite 17.0 with Cyclone V (`tools/sdram128/compile.sh`,
   `Q=<quartus/bin>`), about 7 GB installed and 16 GB of RAM; a build takes about 30 minutes.
+  `download.altera.com` answered 403 to a plain request (2026-12-21), so an unattended install
+  is not something to count on.
   Without it, stop at a sim-verified commit and leave the build to the local PC. Release rbf
   names: `releases/MSX1_<yyyymmdd><letter>_sdram128v9968_<commit>.rbf`.
 - **Board tests.** Only the user can run them; ask only when the result decides something.

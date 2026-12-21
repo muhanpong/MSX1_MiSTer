@@ -16,8 +16,11 @@
 #  runs under --flow, so build_id.v is written below (these bitstreams now go on the board).
 #  MSX1.qsf is restored at the end (Quartus rewrites its version line).
 set -u
+. "$(cd "$(dirname "$0")" && pwd)/../env.sh"   # Q: Quartus bin directory (tools/env.sh)
 cd "$(dirname "$0")/../.."
-Q=${Q:-/home/sysop/data/intelFPGA_lite/17.0/quartus/bin}
+for b in map fit sta; do
+    [ -x "$Q/quartus_$b" ] || { echo "RESULT FAIL: Quartus not found: set Q to its bin directory (no ${Q:-<empty>}/quartus_$b)"; exit 1; }
+done
 pgrep -x "quartus_(map|fit|sta|asm|sh)" > /dev/null && { echo "RESULT FAIL: another Quartus job is running"; exit 3; }
 rc=0
 REV=${REV:-MSX1}; export REV

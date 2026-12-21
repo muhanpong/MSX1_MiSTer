@@ -14,7 +14,7 @@ set -u
 cd "$(dirname "$0")/../../.."
 PX=${1:-$HOME/data/MiSTer_build/MSX1_MiSTer/tools/CreateMSXpack/MSX/Panasonic/Panasonic FS-A1FX.MSX}
 MS=${2:-250}
-OUT=${OUT:-/tmp/vprobe}; mkdir -p "$OUT"
+OUT=${OUT:-${SCRATCH:-${TMPDIR:-/tmp}}/vprobe}; mkdir -p "$OUT"
 H=$PWD/sim/fullsys/vprobe/vprobe.hex
 run() {  # name defs extra
    V9968=1 XDEFS="-DVPROBE $2" EXTRA="+kprobe=$H $3" OUT=$OUT/$1 \

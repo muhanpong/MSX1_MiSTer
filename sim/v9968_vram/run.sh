@@ -3,9 +3,9 @@
 #  exactly one must pass (the others are the negative controls); then that one on
 #  the 32 MB map.  OUT=<dir>  MS=<ms of display after the CPU test>  P=<jobs>
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/tmp/v9968_vram.$$}; mkdir -p "$O"
+. "$R/tools/env.sh"   # TOOLS_PREFIX (Verilator 5) on the PATH, SCRATCH
+O=${OUT:-$SCRATCH/v9968_vram.$$}; mkdir -p "$O"
 build() {  # name ph defines...
     local n=$1 ph=$2; shift 2
     rm -rf "$O/$n"; mkdir -p "$O/$n"

@@ -12,7 +12,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
 GEN=$ROOT/sim/fullsys/gen
-OUT=${OUT:-/tmp/fullsys_kanji}
+OUT=${OUT:-${SCRATCH:-${TMPDIR:-/tmp}}/fullsys_kanji}
 WAVE=${WAVE:-0}
 PACK=${1:?usage: run_kanji.sh <pack.MSX> [z80|r800|both] [ms]}
 CPU=${2:-both}

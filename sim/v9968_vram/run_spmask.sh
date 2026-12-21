@@ -7,9 +7,9 @@
 #  upstream's mask: (a) the enable tied to 1 (X=7 must then show), (c) the mask 24 columns wide
 #  in every mode (the G5 logo must then show a bitmap run before the sprite).
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/tmp/v9968_spmask.$$}; mkdir -p "$O"
+. "$R/tools/env.sh"   # TOOLS_PREFIX (Verilator 5) on the PATH, SCRATCH
+O=${OUT:-$SCRATCH/v9968_spmask.$$}; mkdir -p "$O"
 rm -rf "$O/ma" "$O/mc"; mkdir -p "$O/ma" "$O/mc"
 cp $R/rtl/video/v9968/*.v "$O/ma/"; cp $R/rtl/video/v9968/*.v "$O/mc/"
 python3 - "$O" <<'P' || { echo "RESULT FAIL: mutant anchor (the palette's mask moved?)"; exit 1; }

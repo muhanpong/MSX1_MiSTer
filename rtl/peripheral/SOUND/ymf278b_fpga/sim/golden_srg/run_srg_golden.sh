@@ -6,7 +6,7 @@
 #      SKIP_OURS=1 ./run_srg_golden.sh   # do not rerun our engine
 #      SKIP_NEG=1  ./run_srg_golden.sh   # skip the negative controls
 #
-#  Build products go to $WORK (default: the session scratch dir below); the
+#  Build products go to $WORK (default: $SCRATCH/golden_srg, tools/env.sh); the
 #  only files written outside it are ../golden/out/<sc>_vl.txt and
 #  ../golden/out/<sc>_gold.txt, which ../golden/run_pcm_golden_vl.sh writes
 #  when it is run for our engine (and which it rewrites on every run anyway).
@@ -18,8 +18,8 @@ set -u
 cd "$(dirname "$0")"
 H=$(pwd)
 G=$H/../golden
-WORK=${WORK:-/tmp/claude-1000/-home-sysop-data-MiSTer-build-MSX1-MiSTer/ec0a1005-959c-4dce-b18e-143d394e77c6/scratchpad/golden_srg}
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
+. "$H/../../../../../../tools/env.sh"
+WORK=${WORK:-$SCRATCH/golden_srg}
 export PYTHONDONTWRITEBYTECODE=1
 mkdir -p "$WORK/src" "$WORK/out"
 SCEN="sc_single8 sc_square16 sc_tri12_loop sc_multi sc_lfo sc_pitchbend sc_wavehi sc_odd16"

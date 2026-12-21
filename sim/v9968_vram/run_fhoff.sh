@@ -8,9 +8,9 @@
 #  PASS needs: the current RTL reads FH = 0 in 6 of 6 VBLANK handlers (IE1 off, R#19 = 68h), AND
 #  the mutant without the IE1 gate reads FH = 1 (the test can fail).
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/data/_claude/tmp/v9968_fhoff.$$}; rm -rf "$O"; mkdir -p "$O/mut"
+. "$R/tools/env.sh"   # TOOLS_PREFIX (Verilator 5) on the PATH, SCRATCH
+O=${OUT:-$SCRATCH/v9968_fhoff.$$}; rm -rf "$O"; mkdir -p "$O/mut"
 cp $R/rtl/video/v9968/*.v "$O/mut/"
 python3 - "$O/mut/vdp_cpu_interface.v" <<'P'
 import sys

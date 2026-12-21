@@ -10,9 +10,9 @@
 #  Validated against a normal upload run: see docs/handoff_20261013b_tdm_boot.md 7.
 set -eu
 cd "$(dirname "$0")/../.."
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
+. "$PWD/tools/env.sh"          # TOOLS_PREFIX (Verilator 5) onto the PATH
 MODE=${1:?old|tdm|tdm128}; PACK=${2:?pack}; MS=${3:?ms}; ROMA=${4:-}; MAPA=${5:-0}; FW=${6:-}
-OUT=${OUT:-/tmp/fullsys_preload_$MODE}; mkdir -p "$OUT"
+OUT=${OUT:-$SCRATCH/fullsys_preload_$MODE}; mkdir -p "$OUT"
 GEN=$PWD/sim/fullsys/gen
 #  1. the upload, alone (sdram_size 2, as tb_msx)
 verilator --binary --timing -Wno-fatal -Wno-WIDTH -Wno-UNOPTFLAT -Wno-TIMESCALEMOD \

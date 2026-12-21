@@ -4,10 +4,10 @@
 #    sim/msx_audio/replay_top.sh <io.log> <out.wav>      env: OUT=<dir>  RAM_AW=15..18 (sample RAM, 32..256 KB)  TBARGS=+fmmute (ADPCM alone)
 #  ~130 M clocks per second of sound: a 10 s tune takes some minutes.
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
+. "$R/tools/env.sh"
 LOG=${1:?io.log}; WAV=${2:?out.wav}
-O=${OUT:-/data/_claude/tmp/msx_audio_rtop.$$}; mkdir -p "$O"
+O=${OUT:-$SCRATCH/msx_audio_rtop.$$}; mkdir -p "$O"
 Y=$R/rtl/peripheral/SOUND/ymf278b_fpga/rtl
 FILES=$(grep -o 'ymf278b_fpga/rtl/[^]]*' $R/rtl/sound/sound.qip | sed "s#ymf278b_fpga/rtl#$Y#" | grep -v "leds.sv")
 verilator --binary --timing -j 8 -O3 ${VFLAGS:-} -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-CASEINCOMPLETE -Wno-TIMESCALEMOD \

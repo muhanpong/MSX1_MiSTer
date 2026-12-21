@@ -2,9 +2,9 @@
 #  ymf278b_top in MSX-AUDIO mode: detection, sample RAM, FM and ADPCM reach the output.
 #    sim/msx_audio/run_top.sh        OUT=<dir>
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/data/_claude/tmp/msx_audio_top.$$}; mkdir -p "$O"
+. "$R/tools/env.sh"
+O=${OUT:-$SCRATCH/msx_audio_top.$$}; mkdir -p "$O"
 Y=$R/rtl/peripheral/SOUND/ymf278b_fpga/rtl
 FILES=$(grep -o 'ymf278b_fpga/rtl/[^]]*' $R/rtl/sound/sound.qip | sed "s#ymf278b_fpga/rtl#$Y#" | grep -v "leds.sv")
 verilator --binary --timing -j 8 -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-CASEINCOMPLETE -Wno-TIMESCALEMOD \

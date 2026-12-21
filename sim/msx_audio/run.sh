@@ -4,10 +4,10 @@
 #  PASS needs: every seed's log equals the model's, at two sample-RAM latencies, AND every
 #  mutant of the RTL differs from the model on at least one seed (the bench can fail).
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
+. "$R/tools/env.sh"
 SRC=$R/rtl/peripheral/SOUND/msx_audio/y8950_addon.sv
-O=${OUT:-/data/_claude/tmp/msx_audio.$$}; rm -rf "$O"; mkdir -p "$O"
+O=${OUT:-$SCRATCH/msx_audio.$$}; rm -rf "$O"; mkdir -p "$O"
 SEEDS=${SEEDS:-"1 2 3 4 5 6 7 8"}
 
 build() {  # name source

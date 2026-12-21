@@ -18,14 +18,17 @@
 #     MLAB count only showed it after a 27-minute compile.
 #  Then it lists the failing endpoints grouped by module and register.
 set -u
+. "$(cd "$(dirname "$0")" && pwd)/../env.sh"   # Q: Quartus bin directory (tools/env.sh)
 cd "$(dirname "$0")/../.."
-Q=${Q:-/home/sysop/data/intelFPGA_lite/17.0/quartus/bin}
 REV=${REV:-MSX1}            # REV=MSX1_V9968: the V9968 build (MSX1_V9968.qsf)
 STA=${STA:-output_files/$REV.sta.rpt}; MAP=${MAP:-output_files/$REV.map.rpt}   # override: negative controls on report copies
 PLLV=rtl/pll/pll_0002.v; [ "$REV" = MSX1_V9968 ] && PLLV=rtl/pll/pll_v9968_0002.v
 FAIL=0; fail() { echo "  FAIL: $*"; FAIL=1; }
 MODE=${1:-all}
 case $MODE in all) NEED="$MAP $STA";; map) NEED=$MAP;; *) echo "usage: $0 [map]"; exit 2;; esac
+#  only the full check runs Quartus (quartus_sta, failing endpoints); map mode reads reports only
+[ "$MODE" = map ] || [ -x "$Q/quartus_sta" ] \
+    || { echo "RESULT FAIL: Quartus not found: set Q to its bin directory (no ${Q:-<empty>}/quartus_sta)"; exit 1; }
 for f in $NEED; do [ -s "$f" ] || { echo "RESULT FAIL: $f missing -- no compile here"; exit 1; }; done
 if [ "$MODE" = all ]; then
     [ "$STA" -nt "$MAP" ] || fail "sta report is older than the map report (fit/sta not rerun?)"

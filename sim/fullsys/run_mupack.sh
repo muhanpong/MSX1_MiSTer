@@ -28,7 +28,7 @@ set -u
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
 GEN=$ROOT/sim/fullsys/gen
-OUT=${OUT:-/tmp/fullsys_mupack}
+OUT=${OUT:-${SCRATCH:-${TMPDIR:-/tmp}}/fullsys_mupack}
 #  The .MSX packs are build products, not in git: point PACKS at a tree that has them.
 PACKS=${PACKS:-$ROOT/tools/CreateMSXpack/MSX/Panasonic}
 [ -s "$GEN/filelist.txt" ] || { echo "run_mupack: sim/fullsys/prep.sh first"; exit 2; }

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-#  run.sh <trace.io> <dump flips: "174,204,234"> [out dir]
+#  run.sh <trace.io> <dump flips: "174,204,234"> [out dir, default $SCRATCH/v9968_replay]
 #  Replays an openMSX-V9968 I/O trace (~/data/v9968_oracle, iotrace.tcl) into the RTL
 #  V9968 and dumps the frame after each listed page flip (write to R#2).
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-TR=$1; DUMPS=$2; O=${3:-/tmp/v9968_replay}; mkdir -p "$O"
+. "$R/tools/env.sh"
+TR=$1; DUMPS=$2; O=${3:-$SCRATCH/v9968_replay}; mkdir -p "$O"
 if [ ! -x "$O/bin/tb" ] || [ -n "${REBUILD:-}" ]; then
     rm -rf "$O/bin"; mkdir -p "$O/bin"
     verilator --binary --timing -j 8 -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-DECLFILENAME -Wno-TIMESCALEMOD \

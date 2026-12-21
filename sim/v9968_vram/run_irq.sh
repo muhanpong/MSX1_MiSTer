@@ -8,9 +8,9 @@
 #  line 68h; AND the mutant with upstream's frame-time clear restored reads FH = 0 at >= 20 us
 #  (the test can fail).
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/data/_claude/tmp/v9968_irq.$$}; rm -rf "$O"; mkdir -p "$O/mut"
+. "$R/tools/env.sh"   # TOOLS_PREFIX (Verilator 5) on the PATH, SCRATCH
+O=${OUT:-$SCRATCH/v9968_irq.$$}; rm -rf "$O"; mkdir -p "$O/mut"
 cp $R/rtl/video/v9968/*.v "$O/mut/"
 python3 - "$O/mut/vdp_cpu_interface.v" <<'E'
 import sys

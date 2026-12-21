@@ -10,10 +10,10 @@
 #  The FM channels are NOT compared: the core's FM is the OPL3 core, openMSX's is its own
 #  Y8950 FM emulation, and they are different implementations.
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
+. "$R/tools/env.sh"
 VGZ=${1:?file.vgz}; SEC=${2:?seconds}; DOS=${3:?dos2 dir}; VP=${4:?vgmplay.com}
-O=${OUT:-/data/_claude/tmp/msx_audio_replay.$$}; rm -rf "$O"; mkdir -p "$O/disk"
+O=${OUT:-$SCRATCH/msx_audio_replay.$$}; rm -rf "$O"; mkdir -p "$O/disk"
 cp "$DOS/MSXDOS2.SYS" "$DOS/COMMAND2.COM" "$O/disk/"; cp "$VP" "$O/disk/VGMPLAY.COM"; cp "$VGZ" "$O/disk/T.VGZ"
 printf 'vgmplay T.VGZ\r\n' > "$O/disk/AUTOEXEC.BAT"
 cat > "$O/run.tcl" <<'T'

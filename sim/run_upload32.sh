@@ -14,13 +14,22 @@
 #  pass/fail of the core (a board with one 32 MB chip has always been full at C1).
 set -u
 cd "$(dirname "$0")/.."
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
-OUT=${OUT:-/tmp/upload32}; mkdir -p "$OUT"
-PACKS=${PACKS:-/home/sysop/data/MiSTer_build/MSX1_MiSTer/tools/CreateMSXpack}
+. "$PWD/tools/env.sh"          # TOOLS_PREFIX (Verilator 5) onto the PATH, _env_first
+OUT=${OUT:-$SCRATCH/upload32}; mkdir -p "$OUT"
+#  PACKS: a CreateMSXpack folder with the ROM set (ROM/, not in git) and the packs it
+#  generated (MSX/, not in git).  Default: the MSX1_MiSTer checkout's, which has both, when it
+#  is there ($HOME/data/MiSTer_build, or next to this checkout); else this repo's own
+#  tools/CreateMSXpack, which needs ROM/ filled and createMSXpack.py run first.
+PACKS=${PACKS:-$(_env_first "${HOME:-}/data/MiSTer_build/MSX1_MiSTer/tools/CreateMSXpack" \
+                            "$PWD/../MSX1_MiSTer/tools/CreateMSXpack")}
+PACKS=${PACKS:-$PWD/tools/CreateMSXpack}
 YRW=$PACKS/ROM/_fromset/yrw801.rom
 GT4="$PACKS/MSX/Panasonic/Panasonic FS-A1GT 4MB DOS2.MSX"
 GT="$PACKS/MSX/Panasonic/Panasonic FS-A1GT DOS2.MSX"
-for f in "$YRW" "$GT4" "$GT"; do [ -s "$f" ] || { echo "RESULT FAIL: missing $f"; exit 2; }; done
+miss=0
+for f in "$YRW" "$GT4" "$GT"; do [ -s "$f" ] || { echo "RESULT FAIL: missing $f"; miss=1; }; done
+[ $miss = 0 ] || { echo "  need PACKS=<CreateMSXpack folder> with ROM/_fromset/yrw801.rom (the MoonSound ROM) and" >&2
+                   echo "  the generated MSX/Panasonic/Panasonic FS-A1GT [4MB ]DOS2.MSX packs (PACKS=$PACKS)" >&2; exit 2; }
 python3 - "$OUT" "$YRW" <<'PY'
 import sys
 out, yrw = sys.argv[1], sys.argv[2]

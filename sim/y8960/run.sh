@@ -5,10 +5,11 @@
 #      strobes and volumes that go to the machine's own chips)
 #   2. the core clocking (21.477 MHz, enable 1-in-6) gives the same chip outputs
 #      as the upstream clocking (42.95 MHz, enable 1-in-12): see cmp_clocking.py
-# usage: sim/y8960/run.sh [workdir]
+# usage: sim/y8960/run.sh [workdir]   (default workdir: $SCRATCH/y8960_sim, see tools/env.sh)
 set -e
 cd "$(dirname "$0")/../.."
-W=${1:-/data/_claude/tmp/y8960_sim}
+. tools/env.sh
+W=${1:-$SCRATCH/y8960_sim}
 mkdir -p "$W"
 Y=rtl/peripheral/SOUND/y8960
 FILES=$(sed -n 's/.*qip_path) \(upstream[^ ]*\.v\) .*/\1/p' $Y/y8960.qip | sed "s|^|$Y/|")

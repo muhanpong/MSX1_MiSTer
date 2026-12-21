@@ -12,7 +12,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
 GEN=$ROOT/sim/fullsys/gen
-OUT=${OUT:-/tmp/fullsys_sim_tdm}
+OUT=${OUT:-${SCRATCH:-${TMPDIR:-/tmp}}/fullsys_sim_tdm}
 PACK=${1:?usage: run.sh <pack.MSX> [ms]}
 MS=${2:-60}
 

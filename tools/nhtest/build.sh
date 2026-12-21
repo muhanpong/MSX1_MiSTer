@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")"
+. ../env.sh                     # SJASMPLUS: the assembler (tools/env.sh)
 SRC=${1:?usage: build.sh <MSXdev25_NeonHorizon_v1.0.rom> [msx boot sector .dsk]}
-BOOT=${2:-/home/sysop/data/aso_orig_plain.dsk}
+#  boot-sector donor: argument 2, else $NHTEST_BOOT, else the original PC's ASO disk when present
+BOOT=${2:-${NHTEST_BOOT:-$(_env_first "${HOME:-}/data/aso_orig_plain.dsk")}}
+[ -n "$BOOT" ] || { echo "no MSX boot-sector disk image (a 720 KB MSX-DOS .dsk): pass it as argument 2 or set NHTEST_BOOT" >&2; exit 1; }
+[ -n "$SJASMPLUS" ] || { echo "sjasmplus not found: put it on the PATH or set SJASMPLUS" >&2; exit 1; }
 python3 - "$SRC" <<'PY'
 import sys
 d=bytearray(open(sys.argv[1],'rb').read())
@@ -16,7 +20,7 @@ for p in range(512):
     t+=bytes([s&0xff,s>>8,x])
 open('nhtbl.bin','wb').write(t)
 PY
-/home/sysop/data/knightmare/tools/sjasmplus ${ASMDEFS:-} --raw=nhtest.raw --lst=nhtest.lst nhtest.asm > sj.err 2>&1 || { cat sj.err; exit 1; }
+"$SJASMPLUS" ${ASMDEFS:-} --raw=nhtest.raw --lst=nhtest.lst nhtest.asm > sj.err 2>&1 || { cat sj.err; exit 1; }
 python3 - "$SRC" <<'PY'
 r=open('nhtest.raw','rb').read(); st=0xC000; en=st+len(r)-1
 open('NHTEST.BIN','wb').write(bytes([0xFE,st&255,st>>8,en&255,en>>8,st&255,st>>8])+r)

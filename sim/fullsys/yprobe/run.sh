@@ -9,12 +9,14 @@
 #    nobios  slot type Y8960, no file, no FW pack: the slot is empty   want FAIL
 #  (the OSD offers Y8960 on SLOT B only; the upload row is the same for both slots,
 #  and the probe code addresses slot 1.  sim/fullsys/ylog boots a real BIOS on B.)
-#  sim/fullsys/prep.sh first.   sim/fullsys/yprobe/run.sh [pack.MSX] [ms]   env: OUT=<dir>
+#  sim/fullsys/prep.sh first.   sim/fullsys/yprobe/run.sh [pack.MSX] [ms]   env: OUT=<dir> MSX_PACK=<default pack>
 set -u
 cd "$(dirname "$0")/../../.."
-PX=${1:-/data/_claude/tmp/msx1-handoff/gt2mb.MSX}
+. "$PWD/tools/env.sh"          # MSX_PACK, the default machine pack (tools/env.sh)
+PX=${1:-$MSX_PACK}
+[ -n "$PX" ] && [ -f "$PX" ] || { echo "sim/fullsys/yprobe/run.sh: need a machine pack: give it as argument 1 or set MSX_PACK${PX:+ ($PX is not a file)}" >&2; exit 2; }
 MS=${2:-60}
-OUT=${OUT:-/tmp/yprobe}; mkdir -p "$OUT"
+OUT=${OUT:-$SCRATCH/yprobe}; mkdir -p "$OUT"
 python3 sim/fullsys/yprobe/mkyprobe.py > "$OUT/yprobe.hex"
 python3 sim/fullsys/yprobe/mkyprobe.py rom "$OUT/y8960bios.rom"
 python3 sim/fullsys/yprobe/mkyprobe.py fw "$OUT/y8960fw.bin"

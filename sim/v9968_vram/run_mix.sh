@@ -10,9 +10,9 @@
 #  PASS needs: the current RTL 0 errors (during and after the command) at iogap 40 and 0, AND
 #  the mutant, which lets a held request go while ff_busy is still up, has errors.
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/tmp/v9968_mix.$$}; rm -rf "$O"; mkdir -p "$O/mut"
+. "$R/tools/env.sh"   # TOOLS_PREFIX (Verilator 5) on the PATH, SCRATCH
+O=${OUT:-$SCRATCH/v9968_mix.$$}; rm -rf "$O"; mkdir -p "$O/mut"
 cp $R/rtl/video/v9968/*.v "$O/mut/"
 python3 - "$O/mut/vdp_cpu_interface.v" <<'E'
 import sys

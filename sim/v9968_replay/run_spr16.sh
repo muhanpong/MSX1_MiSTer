@@ -5,7 +5,8 @@
 #  Negative control: the same with rtl/video/v9968/vdp_sprite_makeup_pixel.v of 419d1ff
 #  fails N = 16 and 17 (run 213:13 226:16 instead of 213:14 227:14).
 set -u
-HERE=$(cd "$(dirname "$0")" && pwd); O=${OUT:-/tmp/v9968_spr16}; mkdir -p "$O"; rc=0
+HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/../../tools/env.sh"
+O=${OUT:-$SCRATCH/v9968_spr16}; mkdir -p "$O"; rc=0
 for n in 13 15 16 17; do
     python3 "$HERE/spr16.py" "$O/s$n.io" $n a
     REBUILD=$([ $n = 13 ] && echo 1) bash "$HERE/run.sh" "$O/s$n.io" 2 "$O" > "$O/run$n.txt" 2>&1

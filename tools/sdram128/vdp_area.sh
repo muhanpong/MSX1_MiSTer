@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 #  Standalone area of one VDP block on the MiSTer device (5CSEBA6U23I7), all ports virtual
-#  pins, the MSX1.qsf optimisation settings.  mk.sh <name> <top> <files...>
+#  pins, the MSX1.qsf optimisation settings.  vdp_area.sh <name> <top> <files...>
 set -u
 n=$1; top=$2; shift 2
-Q=/home/sysop/data/intelFPGA_lite/17.0/quartus/bin
+. "$(cd "$(dirname "$0")" && pwd)/../env.sh"   # Q: Quartus bin directory (tools/env.sh)
+for b in map fit; do
+  [ -x "$Q/quartus_$b" ] || { echo "Quartus not found: set Q to its bin directory (no ${Q:-<empty>}/quartus_$b)" >&2; exit 1; }
+done
 rm -rf $n; mkdir -p $n; cd $n
 {
 echo 'set_global_assignment -name FAMILY "Cyclone V"'

@@ -6,9 +6,9 @@
 #  judges).  Negative control: +bank=2 reads every bank with R#28 = 0 and must FAIL.
 #    sim/v9968_vram/run_bank.sh   OUT=<dir>
 set -u
-export PATH=/home/linuxbrew/.linuxbrew/bin:$PATH
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
-O=${OUT:-/tmp/v9968_bank.$$}; mkdir -p "$O"
+. "$R/tools/env.sh"   # TOOLS_PREFIX (Verilator 5) on the PATH, SCRATCH
+O=${OUT:-$SCRATCH/v9968_bank.$$}; mkdir -p "$O"
 build() {  # name defines...
     local n=$1; shift
     rm -rf "$O/$n"

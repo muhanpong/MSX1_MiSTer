@@ -23,7 +23,7 @@
 #  A run without an "upload: bios_ver=" line is a FAIL.
 set -u
 cd "$(dirname "$0")/../.."
-ROOT=$PWD; GEN=$ROOT/sim/fullsys/gen; OUT=${OUT:-/tmp/fullsys_packver}
+ROOT=$PWD; GEN=$ROOT/sim/fullsys/gen; OUT=${OUT:-${SCRATCH:-${TMPDIR:-/tmp}}/fullsys_packver}
 [ -s "$GEN/filelist.txt" ] || { echo "run_packver: sim/fullsys/prep.sh first"; exit 2; }
 if [ -z "${PACKS:-}" ]; then
    for d in "$ROOT/sim/fullsys/packs" "$ROOT/tools/CreateMSXpack/MSX" "$HOME/Documents/github/MSX1_MiSTer/tools/CreateMSXpack/MSX"; do

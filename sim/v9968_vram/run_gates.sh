@@ -11,7 +11,7 @@
 #  Each gate is the board's failing condition in the bench, with its own negative control.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-O=${OUT:-/tmp/v9968_gates.$$}; mkdir -p "$O"
+O=${OUT:-${SCRATCH:-${TMPDIR:-/tmp}}/v9968_gates.$$}; mkdir -p "$O"
 fail=0
 for g in "run.sh MS=20" run_irq.sh run_mix.sh run_fhoff.sh run_spmask.sh run_bank.sh; do
     s=${g%% *}; n=${s%.sh}
