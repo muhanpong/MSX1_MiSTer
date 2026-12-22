@@ -19,7 +19,7 @@ standard OSD cheats, extended saves, and a number of VDP accuracy fixes.
 
 ### 바로 쓰기 / Quick start
 
-1. `releases/MSX1_20261207a_sdram128v9968_b6886f8.rbf`를 MiSTer의 `_Computer/`에 복사한다(현재판).
+1. `releases/MSX1_20261221a_sdram128v9968_c3ba45b.rbf`를 MiSTer의 `_Computer/`에 복사한다(현재판).
    *Copy the current rbf to `_Computer/` on the MiSTer.*
 2. 기계 팩·FW 팩은 기존 코어와 같다(아래 MSX2의 [ROM BIOS](#rom-bios-1)). SDRAM 모듈이 필요하다. 128MB 보드를 권장한다(실기 확인). 64MB·32MB 보드도 동작하지만 32MB 보드에는 제한이 있다(아래 알려진 문제).
    *Machine and FW packs are the same as for the regular core (see [ROM BIOS](#rom-bios-1) under MSX2). An SDRAM module is required. A 128MB board is recommended (confirmed on the board); 64MB and 32MB boards work too, with a limit on 32MB (see Known issues).*
@@ -97,7 +97,8 @@ v0.99.14 병합 뒤에도 위의 FH 규칙 두 가지는 이 코어 쪽 것을 �
 
 | 파일 / File | 내용 / Contents | 비고 / Note |
 |---|---|---|
-| **`MSX1_20261207a_sdram128v9968_b6886f8.rbf`** | 현재판: upstream V9968 v0.99.16(df8a0f1: LMMC/HMMC/LFMC 중 TR=0일 때 R#44 쓰기를 WAIT로 보류, v0.99.15 리프레시), Y8960 시스템 컨트롤러 검출(I/O 40h–42h), Y8960 BIOS를 FW 팩에서 로드, turbo R가 아닌 기계의 Y8960 PCM(A4h/A5h)<br>*current: V9968 v0.99.16 (an R#44 write while TR = 0 in LMMC / HMMC / LFMC waits; v0.99.15 refresh), the Y8960's detection ports 40h-42h, its BIOS from the FW pack, its PCM on non-turbo-R machines* | SEED 41, worst setup +0.031 ns, md5 7b7c0813. 실기 미확인<br>*not yet checked on the board* |
+| **`MSX1_20261221a_sdram128v9968_c3ba45b.rbf`** | 현재판: Y8960 수정 두 가지. turbo R가 아닌 기계의 Y8960 PCM에서 `A5h` bit 0이 카트리지대로 0 = 더블 버퍼, 1 = 단일 버퍼(전에는 반대), Y8960이 꽂혀 있을 때 ADPCM의 PCM_BSY는 RESET을 먼저 적용(`A1h`를 쓰면 0). 나머지는 20261207a와 같다<br>*current: two Y8960 fixes. On non-turbo-R machines `A5h` bit 0 of its PCM is the cartridge's (0 = double buffer, 1 = single; it was the other way round), and with a Y8960 in a slot the ADPCM's PCM_BSY takes RESET first (`A1h` leaves it 0). Otherwise as 20261207a* | SEED 42, worst setup +0.009 ns (Slow 100°C), md5 ceabb9b0. Slow -40°C에서는 HDMI 클럭 setup -0.091 ns. 실기 미확인<br>*at Slow -40°C the HDMI clock misses setup by 0.091 ns; not yet checked on the board* |
+| `MSX1_20261207a_sdram128v9968_b6886f8.rbf` | 이전판: upstream V9968 v0.99.16(df8a0f1: LMMC/HMMC/LFMC 중 TR=0일 때 R#44 쓰기를 WAIT로 보류, v0.99.15 리프레시), Y8960 시스템 컨트롤러 검출(I/O 40h–42h), Y8960 BIOS를 FW 팩에서 로드, turbo R가 아닌 기계의 Y8960 PCM(A4h/A5h)<br>*previous: V9968 v0.99.16 (an R#44 write while TR = 0 in LMMC / HMMC / LFMC waits; v0.99.15 refresh), the Y8960's detection ports 40h-42h, its BIOS from the FW pack, its PCM on non-turbo-R machines* | SEED 41, worst setup +0.031 ns, md5 7b7c0813. 실기 미확인<br>*not yet checked on the board* |
 | **`Y8960_SPECTEST_20261207_71e30bb.rom`** | Y8960 스펙 테스터(0BSD, `tools/y8960test/`). BIOS 자리에 올리면 부팅 때 18개 항목 PASS/FAIL<br>*Y8960 spec test ROM (0BSD): load it in place of the BIOS, 18 tests at boot* | openMSX FS-A1GT 18/18 PASS |
 | `MSX1_20261124a_sdram128v9968_ec79e13.rbf` | 이전판: upstream V9968 v0.99.14, VRAM 4MB, Y8960 카트리지(`SLOT B` = `Y8960`, BIOS 별도)<br>*previous: V9968 v0.99.14, 4MB VRAM, the Y8960 cartridge (BIOS not included)* | 128MB 보드 실기 확인, Y8960은 미확인<br>*confirmed on a 128MB board; Y8960 not yet checked* |
 | `MSX1_20261113a_sdram128v9968_7e4e67a.rbf` | MSX-AUDIO 추가(OSD `Audio Card`: MoonSound / MSX-AUDIO / None), `JoyMega Buttons`가 Slot A 카트리지 종류와 설정 비트를 같이 쓰던 문제 수정<br>*MSX-AUDIO added; the `JoyMega Buttons` option no longer shares a setting bit with the slot A cartridge type* | 실기 확인 / confirmed on the board |
@@ -124,8 +125,8 @@ V9968 RTL 파일 헤더는 HRA!의 3조항 조건을 따른다(**허가 없는 �
   *Part of the SDRAM belongs to the V9968's VRAM, so the general area (ROMs, machine RAM, MoonSound samples) is 28MB on a 128MB board, 32MB on a 64MB board and 24MB on a 32MB board. The largest setup (a 4MB machine + MoonSound + two 8MB carts) is about 24.4MB, so **on a 32MB board the machine RAM is capped at 2MB** (a 4MB pack runs with 2MB).*
 - MSX1 기계도 MSX2 표준 팔레트로 표시된다
   *MSX1 machines show the MSX2 standard palette.*
-- Y8960의 ADPCM PCM_BSY(상태 bit 0)가 Y8950 규칙을 따른다: R#07에 A1h를 쓰면 1이 된다. Y8960은 RESET을 먼저 적용해 0이어야 한다(스펙 테스터 `PCM_BSY Y8960 rule` FAIL 예상)
-  *The Y8960's ADPCM PCM_BSY (status bit 0) follows the Y8950: writing A1h to R#07 sets it. The Y8960 applies RESET first and should read 0 (the spec test's `PCM_BSY Y8960 rule` is expected to FAIL).*
+- Y8960의 ADPCM PCM_BSY(상태 bit 0)는 카트리지 v0.9.16까지의 규칙을 따른다: RESET을 먼저 적용해 R#07에 A1h를 쓰면 0이다. 카트리지 v0.9.17부터는 Y8950처럼 1이 된다. 20261207a rbf는 Y8950 규칙이다(스펙 테스터 `PCM_BSY Y8960 rule`이 FAIL일 것)
+  *The Y8960's ADPCM PCM_BSY (status bit 0) follows the cartridge up to v0.9.16: RESET applies first, so writing A1h to R#07 leaves it 0. From v0.9.17 the cartridge sets it, like the Y8950. The 20261207a rbf has the Y8950's rule (the spec test's `PCM_BSY Y8960 rule` is expected to FAIL there).*
 
 ---
 
@@ -255,12 +256,12 @@ and lets its own chips play the rest:
   ports do not answer reads, and MUTE (`A5h` bit 1, 0 after reset) silences the PCM alone.
   `A5h` bit 0 is the cartridge's: 0 = double buffer (the D/A takes an `A4h` value on the next
   15.7 kHz tick), 1 = single buffer -- the other way round from the turbo R's BUFF (the
-  20261207a rbf still has the turbo R's meaning here). On a turbo R pack the machine's own PCM
+  20261207a rbf has the turbo R's meaning here). On a turbo R pack the machine's own PCM
   is used as before. The cartridge's 1-bit sound port is
   the machine's PPI click, already there (`sim/turbor_pcm/run.sh`)
 - **PCM_BSY** (status bit 0): with a Y8960 in a slot R#07 RESET applies first, so `A1h` / `81h`
   leave it 0; the MSX-AUDIO card keeps the Y8950's rule (START as written, `A1h` sets it).
-  The 20261207a rbf still has the Y8950's rule for both (fixed in the source 2026-12-21,
+  The 20261207a rbf has the Y8950's rule for both (fixed in 20261221a,
   `sim/msx_audio/run_pcmbsy.sh`). Note: the cartridge from v0.9.17 (upstream 12bd170) and
   openMSX from 749125099 take START as written again, the Y8950's rule; the core keeps the
   earlier one by choice

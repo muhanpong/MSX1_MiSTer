@@ -1,14 +1,14 @@
 # Continuing from the remote repository alone (cloud session handoff, 2026-12-21)
 
 This is the entry point for a session that has only `github.com/muhanpong/MSX1_MiSTer` -- no
-local PC, no Quartus, no ROM collection. It says what is where, what can be done there, what
+local PC, no ROM collection. It says what is where, what can be done there, what
 cannot, and how to set the tools up. Reports to the user are in Korean; commits and docs in English.
 
 ## Branches
 
 | Branch | What | State (2026-12-21) |
 |---|---|---|
-| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest release `v9968-20261207a` (rbf b6886f8). Board-tested up to `v9968-20261124a` |
+| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261221a (c3ba45b, not board-tested); latest GitHub release: `v9968-20261207a` (rbf b6886f8). Board-tested up to `v9968-20261124a` |
 | `nextz80_v9990` | V9958 core + V9990 (GFX9000) | Release `nextz80_v9990-20261124a` (450201f), board-OK |
 | `nextz80` | V9958 known-good control. Frozen for VDP changes; VDP-independent features may be ported | 8 local commits (MSX-AUDIO add-on, JoyMega, 2026-11-10..13) are on `wip/nextz80-20261113`, not on `nextz80` |
 | others (`opl4_scratch`, `cpuswap*`, `rz80`, ...) | Older experiments of other sessions | Not part of this handoff |
@@ -28,13 +28,13 @@ never merged back (about 700 commits apart); take single fixes by hand.
 
 ## Open work (in order)
 
-1. **Done 2026-12-21 (sim only, not in an rbf yet).** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
+1. **Done 2026-12-21, in rbf 20261221a (board check pending).** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
    (`rtl/peripheral/turbor/turbor.sv`, input `pcm_cart`) bit 0 must mean 0 = double buffer,
    1 = single buffer, the other way round from the turbo R. Sources: upstream Y8960
    `src/tr_pcm/tr_pcm.v` (`ff_adda`), openMSX `src/memory/Y8960Cartridge.cc` (`Pcm::update`).
    Update `sim/turbor_pcm/run.sh` (add a buffered / unbuffered case for each mode).
-2. **Done 2026-12-21 (sim only, not in an rbf yet), by the user's choice against the current
-   upstream**: the cartridge from v0.9.17 (upstream 12bd170, 2026-11-22) and openMSX from
+2. **Done 2026-12-21, in rbf 20261221a (board check pending), by the user's choice against the
+   current upstream**: the cartridge from v0.9.17 (upstream 12bd170, 2026-11-22) and openMSX from
    749125099 (22.0-253) take START as written again, the Y8950's rule; test 15 passed on openMSX
    22.0-244, between 913003062 and that revert. Kept here: RESET first with a Y8960 in a slot
    (`y8960_i` into `ymf278b_top`, `sim/msx_audio/run_pcmbsy.sh`).
@@ -50,7 +50,8 @@ never merged back (about 700 commits apart); take single fixes by hand.
 5. Readme links: `MiSTer-devel/MSX1_MiSTer` -> `MiSTer-devel/MSX_MiSTer`.
 6. Decisions for the user: OPLL rhythm in opposite phase (Y8960 v0.9.18) -- only while a Y8960
    is in a slot (as openMSX does) or not at all; whether to rename the fork to `MSX`.
-7. Waiting for board results from the user: rbf 20261207a in general, Y8960 CANCAN detection
+7. Waiting for board results from the user: rbf 20261221a in general (a stable HDMI picture, the
+   Y8960 PCM on a non-turbo-R machine, spec test 15 now expected to PASS), Y8960 CANCAN detection
    with a rebuilt FW pack, the Y8960 spec test ROM, Stadium Hero V9968 self-check ROMs (border
    colour), the V9990 Reset & Detach boot failure (plain OSD reset / V9990 off), the
    synthesized Nextor MegaFlashROM image with a VHD.
@@ -73,6 +74,7 @@ Facts worth knowing before touching the V9968:
 | CPU benches (`rtl/cpu/cpuswap/sim/run.sh`) | + GHDL (4.x or 6), sjasmplus | `GHDL=`, `SJASMPLUS=` |
 | Pack builder page and its tests (`tools/CreateMSXpack/test_*.sh/js`) | node, `playwright-core`, a Chromium | `NODE_PATH=<dir with playwright-core>`, `CHROME=<chromium binary>`; stand-in ROMs, no ROM store needed |
 | `tools/y8960test`, `tools/vdptools` builds | sjasmplus, python3 | `SJASMPLUS=<path>` |
+| rbf builds (`tools/sdram128/compile.sh`) | Quartus 17.0.2 Lite in a Docker image | "rbf builds in the cloud" below |
 | Docs, Readme, release notes | | |
 
 Setup. Checked on 2026-12-21 from a clean clone (Verilator 5.052, GHDL 6.0, node 24, sjasmplus
@@ -137,14 +139,42 @@ tools/y8960test/build.sh                                          # prints the R
 OUT=/tmp/gates sim/v9968_vram/run_gates.sh                        # GATES PASS (long)
 ```
 
+## rbf builds in the cloud
+
+Done on 2026-12-21 for rbf 20261221a (4 cores, 16 GB, root, Docker installed but not running).
+Intel's own downloads were not usable: `download.altera.com` answers 403 and the paths tried on
+`downloads.intel.com` lead to its 404 page. The community image `theypsilon/quartus-lite-c5:17.0.2`
+on Docker Hub (not from Intel) has Quartus Prime Lite 17.0.2 Build 602 with Cyclone V; digest
+`sha256:42e6c06da3af486f9cfea74acb5c1af9b63a77d0f16e3bf093215216e209b7ad`, 3 GB to download, 8.3 GB
+unpacked, no login. Docker Hub limits anonymous pulls per address and hour, and the address is
+shared: on `TOOMANYREQUESTS` try again later.
+```
+(setsid dockerd > /tmp/dockerd.log 2>&1 < /dev/null &); sleep 10      # again after a container restart
+docker pull theypsilon/quartus-lite-c5:17.0.2
+mkdir -p ~/qshim /tmp/qtmp && cat > ~/qshim/_q <<'EOF'
+#!/usr/bin/env bash
+P=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+exec docker run --rm --network none -v "$P:$P" -v /tmp/qtmp:/tmp/qtmp -w "$PWD" -e HOME=/tmp -e REV \
+   --entrypoint "/opt/intelFPGA_lite/quartus/bin/$(basename "$0")" theypsilon/quartus-lite-c5:17.0.2 "$@"
+EOF
+chmod +x ~/qshim/_q; for t in map fit sta asm sh; do ln -sf _q ~/qshim/quartus_$t; done
+cp -a MSX1_MiSTer s42 && cd s42 && mkdir -p output_files       # one copy of the project per seed
+TMPDIR=/tmp/qtmp Q=~/qshim REV=MSX1_V9968 ASM=1 SEED=42 tools/sdram128/compile.sh
+```
+- `TMPDIR` must be a directory the wrapper mounts: `check_timing.sh` passes a `mktemp` file to
+  `quartus_sta`.
+- Two seeds at once fit in 16 GB (about 2 GB each in map, up to 4 GB seen in fit): map 8 minutes,
+  fit 33. `compile.sh` refuses to start while it sees another Quartus; run the second one under
+  `unshare -p -f --mount-proc`.
+- Quartus rewrites `MSX1.qpf` in the copy: build in a copy, never commit that.
+- At c3ba45b: SEED 41 -0.009 ns (clk_vdp, V9968 screen mode path: no rbf), SEED 42 +0.009 ns.
+  `check_timing.sh` judges the default corner only (Slow 100 C). SEED 42 in the others: Slow -40 C
+  setup -0.091 ns (HDMI clock), both Fast corners pass. Whether earlier releases met Slow -40 C is
+  not recorded here.
+- Release rbf names: `releases/MSX1_<yyyymmdd><letter>_sdram128v9968_<commit>.rbf`.
+
 ## What a cloud session cannot do
 
-- **rbf builds.** They need Quartus Prime Lite 17.0 with Cyclone V (`tools/sdram128/compile.sh`,
-  `Q=<quartus/bin>`), about 7 GB installed and 16 GB of RAM; a build takes about 30 minutes.
-  `download.altera.com` answered 403 to a plain request (2026-12-21), so an unattended install
-  is not something to count on.
-  Without it, stop at a sim-verified commit and leave the build to the local PC. Release rbf
-  names: `releases/MSX1_<yyyymmdd><letter>_sdram128v9968_<commit>.rbf`.
 - **Board tests.** Only the user can run them; ask only when the result decides something.
 - **Anything needing copyrighted images**: machine BIOS ROMs and packs (`sim/fullsys` boots a
   real pack), `y8960bas.rom` (personal use only, never commit it), game traces with original

@@ -4,7 +4,7 @@
 
 ## 바로 쓰기
 
-1. `releases/MSX1_20261207a_sdram128v9968_b6886f8.rbf`를 `_Computer/`에 복사한다.
+1. `releases/MSX1_20261221a_sdram128v9968_c3ba45b.rbf`를 `_Computer/`에 복사한다.
 2. 기계 팩·FW 팩을 넣는다([팩 만들기](#machine-and-fw-packs)).
 3. SDRAM이 필요하다. 128MB 권장(실기 확인).
 
@@ -27,7 +27,8 @@
 
 | rbf | 내용 | 상태 |
 |---|---|---|
-| **20261207a** `b6886f8` | V9968 v0.99.16, Y8960 검출(I/O 40h–42h)·FW 팩 BIOS·non-turbo-R PCM | 실기 미확인 |
+| **20261221a** `c3ba45b` | Y8960 수정: PCM 버퍼 비트(A5h bit 0), ADPCM PCM_BSY 규칙 | 실기 미확인 |
+| 20261207a `b6886f8` | V9968 v0.99.16, Y8960 검출(I/O 40h–42h)·FW 팩 BIOS·non-turbo-R PCM | 실기 미확인 |
 | 20261124a `ec79e13` | V9968 v0.99.14, VRAM 4MB, Y8960 카트리지 | 128MB 실기 확인 (Y8960 미확인) |
 | 20261113a `7e4e67a` | MSX-AUDIO 추가 | 실기 확인 |
 | 20261111a `45b8fb3` | V9968 v0.99 | JoyMega 3버튼 결함 — 쓰지 말 것 |
@@ -39,7 +40,7 @@
 
 - 32MB 보드는 기계 RAM이 최대 2MB다(4MB 팩도 2MB로 동작). 롬·RAM 영역: 128MB 보드 28MB, 64MB 32MB, 32MB 24MB
 - MSX1 기계도 MSX2 팔레트로 나온다
-- Y8960: ADPCM의 PCM_BSY가 Y8950 규칙을 따른다(R#07에 A1h를 쓰면 1). Y8960은 RESET을 먼저 적용해 0이어야 한다 — 스펙 테스터의 `PCM_BSY Y8960 rule`이 FAIL. 소스는 2026-12-21에 고쳤다(시뮬레이션 확인, rbf 미빌드)
+- Y8960: ADPCM의 PCM_BSY는 카트리지 v0.9.16까지의 규칙(RESET 먼저: R#07에 A1h를 쓰면 0)을 따른다. 카트리지 v0.9.17부터는 Y8950과 같은 규칙(A1h를 쓰면 1)이라 다르다. 20261207a rbf는 Y8950 규칙이다
 
 ## 라이선스
 
