@@ -8,7 +8,7 @@ cannot, and how to set the tools up. Reports to the user are in Korean; commits 
 
 | Branch | What | State (2026-12-21) |
 |---|---|---|
-| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest release `v9968-20261221a` (rbf c3ba45b, not board-tested). Board-tested up to `v9968-20261124a` |
+| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261221a (c3ba45b, not board-tested). Latest GitHub release seen: `v9968-20261207a` (rbf b6886f8); `v9968-20261221a` is for the user to publish. Board-tested up to `v9968-20261124a` |
 | `nextz80_v9990` | V9958 core + V9990 (GFX9000) | Release `nextz80_v9990-20261124a` (450201f), board-OK |
 | `nextz80` | V9958 known-good control. Frozen for VDP changes; VDP-independent features may be ported | 8 local commits (MSX-AUDIO add-on, JoyMega, 2026-11-10..13) are on `wip/nextz80-20261113`, not on `nextz80` |
 | others (`opl4_scratch`, `cpuswap*`, `rz80`, ...) | Older experiments of other sessions | Not part of this handoff |
@@ -177,6 +177,8 @@ TMPDIR=/tmp/qtmp Q=~/qshim REV=MSX1_V9968 ASM=1 SEED=42 tools/sdram128/compile.s
 
 ## What a cloud session cannot do
 
+- **GitHub releases.** Creating, editing or deleting one answers 403 ("not permitted for this
+  session type", 2026-12-22); pushing commits works. Hand the user the notes and the rbf's path.
 - **Board tests.** Only the user can run them; ask only when the result decides something.
 - **Anything needing copyrighted images**: machine BIOS ROMs and packs (`sim/fullsys` boots a
   real pack), `y8960bas.rom` (personal use only, never commit it), game traces with original
