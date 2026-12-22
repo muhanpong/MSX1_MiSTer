@@ -45,8 +45,11 @@ header.top .spacer{flex:1}
 .panel .hd{padding:12px 14px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:8px}
 .panel .hd h2{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);margin:0}
 .panel .bd{padding:14px}
-.rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
-@media (max-width:860px){ .rail{position:static} }
+/*  The rail is taller than most windows: it scrolls by itself, so its lower half is reachable
+    and pointing at a ROM in it never moves the page.  */
+.rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100vh - 24px);overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:thin}
+@media (max-width:860px){ .rail{position:static;max-height:none;overflow:visible} }
 .drop{border:1.5px dashed var(--line);border-radius:9px;background:var(--panel-2);padding:18px 14px;text-align:center;
   transition:border-color .15s,background .15s}
 .drop.hot{border-color:var(--accent);background:var(--accent-soft)}
@@ -72,6 +75,7 @@ header.top .spacer{flex:1}
 .missing li{cursor:pointer;display:flex;gap:8px;align-items:baseline}
 .missing li:hover{color:var(--ink)}
 .missing li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.missing li.hit .n{white-space:normal;overflow-wrap:anywhere}
 .missing li .c{color:var(--ink-3);font-size:10.5px;white-space:nowrap}
 .missing li.hit{background:var(--accent-soft);color:var(--ink);border-radius:4px;padding-left:5px;padding-right:5px}
 .row{cursor:pointer}
@@ -111,7 +115,7 @@ header.top .spacer{flex:1}
 .row.ready{border-left:3px solid var(--ok)}
 .row.partial{border-left:3px solid var(--warn)}
 .row.blocked{border-left:3px solid var(--line);opacity:.72}
-@media (max-width:560px){ .row{grid-template-columns:1fr auto} .row .pill{grid-column:1/-1;justify-self:start} }
+@media (max-width:560px){ .row{grid-template-columns:1fr auto} .row .nm{grid-column:1/-1} .row .pill{justify-self:start} }
 .row .nm{min-width:0}
 .row .nm b{font-weight:600;font-size:13.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .nm small{color:var(--ink-3);font-family:var(--mono);font-size:11px}
@@ -192,7 +196,10 @@ header.top .spacer{flex:1}
 .first .rail,.first #buildAll,.first #toolbarSeg,.first .saveinfo,.first .row .btn-primary,.first .det .pin{display:none}
 .first #list .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media (max-width:700px){ .first #list .rows{grid-template-columns:1fr} }
-.first .row{grid-template-columns:1fr auto}
+.first #list .rows{align-items:start}   /* an opened machine must not stretch the card beside it */
+.first .row{grid-template-columns:1fr auto auto}
+@media (max-width:1000px){ .first .row{grid-template-columns:1fr auto} .first .row .nm{grid-column:1/-1}
+  .first .row .pill{grid-column:auto;justify-self:start} }
 .first .row.blocked{opacity:1}
 .first .pill.bad{background:var(--panel-2);color:var(--ink-2);font-weight:500}
 
@@ -311,7 +318,7 @@ ko:{
   resHd:"방금 넣은 파일", resNames:(f,n)=>n?`${f} 외 ${n}개`:f,
   cSeen:"확인", cAdded:"새로 씀", cIgn:"안 쓰임", cSkip:"못 읽음",
   resDup:n=>`이미 있던 ROM ${n}개는 그대로 둡니다.`, logHd:"기록 전체 보기",
-  synthSub:"FS-A1ST·FS-A1GT 펌웨어와 HB-F1XD 디스크 ROM으로 이 자리에서 만들었습니다. 팩에는 자동으로 들어갑니다.",
+  synthSub:"turbo R 디스크 ROM은 FS-A1ST·FS-A1GT 펌웨어와 HB-F1XD 디스크 ROM으로, MegaFlashROM SCC+ SD 이미지는 공식 Nextor 커널로 이 자리에서 만들었습니다. 팩에는 자동으로 들어갑니다.",
   boardHd:"보드에 넣기",
   board1:"받은 팩 zip을 SD 카드의 <code>games/MSX1/MSX/</code> 에 풉니다.",
   board2:"FM-PAC·GameMaster2·Halnote·Panasonic SRAM·RTC 설정의 세이브를 쓰려면 SRAM.NVR이 한 번 필요합니다. 보드의 <code>games/MSX1/</code>(어디든 됨)에 넣고 OSD의 <b>SRAM(PAC/Turbo-R/...)</b>에서 고르면 코어가 기억합니다. 팩 zip에는 들어 있지 않습니다.",
@@ -329,7 +336,7 @@ ko:{
   theme:"테마", store:"ROM 보관소", dropHint:"ROM 파일·폴더·ZIP을 끌어다 놓으세요",
   pickFiles:"파일 선택", pickDir:"폴더 선택",
   mFiles:"읽은 파일", mHashes:"쓸모 있는 ROM", mNeeded:"필요한 ROM", mReady:"빌드 가능",
-  synthHd:"합성한 turbo R 디스크 ROM", missHd:"빠진 ROM",
+  synthHd:"이 페이지가 만든 ROM", missHd:"빠진 ROM",
   sramNote:`<b>SRAM.NVR은 팩 zip에 들어 있지 않습니다 — 직접 한 번 복사하세요.</b>
         FM-PAC·GameMaster2·Halnote·Panasonic SRAM·RTC 설정의 세이브 파일입니다.
         <b>「빈 SRAM.NVR 받기」</b>로 받아 보드의 <code>games/MSX1/</code>(어디든 됨)에 넣고,
@@ -370,6 +377,8 @@ ko:{
   optional:"없어도 됨", forcedTag:"강제 지정", hashes:n=>`해시 ${n}종 허용`,
   unpin:"해제", pin:"지정", unpinTitle:"강제 지정을 되돌립니다", pinTitle:"아무 파일이나 이 자리에 밀어 넣습니다 (해시 확인 없음)",
   tipBlocked:n=>`빨간 줄이 이 팩을 막고 있는 ROM ${n}개입니다. 눌러 보면 왼쪽 "빠진 ROM" 목록에서 같은 항목을 짚어 줍니다.`,
+  tipBlockedHere:n=>`빨간 줄이 이 팩을 막고 있는 ROM ${n}개입니다. 누르면 같은 ROM이 필요한 기종에 테두리가 생깁니다.`,
+  tipSame:n=>` 고른 ROM이 필요한 기종: ${n}종.`,
   tipOpt:n=>`필요한 ROM은 다 있습니다. 주황 줄 ${n}개는 없어도 팩이 만들어지고, 그 장치만 비게 됩니다.`,
   tipAll:"필요한 ROM이 모두 있습니다.",
   tipForced:n=>` 강제 지정한 자리가 ${n}개 있습니다 — 해시를 확인하지 않았으므로 동작은 보장되지 않습니다.`,
@@ -383,7 +392,7 @@ en:{
   resHd:"Last added", resNames:(f,n)=>n?`${f} + ${n} more`:f,
   cSeen:"Checked", cAdded:"New", cIgn:"Unused", cSkip:"Unreadable",
   resDup:n=>`${n} ROM(s) were already in the store.`, logHd:"Show the full log",
-  synthSub:"Made here from the FS-A1ST / FS-A1GT firmware and the HB-F1XD disk ROM. The packs already include it.",
+  synthSub:"Made here: the turbo R disk ROMs from the FS-A1ST / FS-A1GT firmware and the HB-F1XD disk ROM, the MegaFlashROM SCC+ SD images from the official Nextor kernel. The packs already include them.",
   boardHd:"Put it on the board",
   board1:"Unpack the pack ZIP into <code>games/MSX1/MSX/</code> on the SD card.",
   board2:"Saves for FM-PAC, GameMaster2, Halnote, Panasonic SRAM and the RTC settings need SRAM.NVR, once. Put it in <code>games/MSX1/</code> (any folder works) and select it under <b>SRAM(PAC/Turbo-R/...)</b> in the OSD; the core remembers it. It is not in the pack ZIP.",
@@ -401,7 +410,7 @@ en:{
   theme:"Theme", store:"ROM store", dropHint:"Drag ROM files, folders or ZIPs here",
   pickFiles:"Choose files", pickDir:"Choose folder",
   mFiles:"Files read", mHashes:"Usable ROMs", mNeeded:"Required ROMs", mReady:"Buildable",
-  synthHd:"Synthesized turbo R disk ROMs", missHd:"Missing ROMs",
+  synthHd:"ROMs made by this page", missHd:"Missing ROMs",
   sramNote:`<b>SRAM.NVR is not in the pack zip. Copy it yourself, once.</b>
         It is the save file for FM-PAC, GameMaster2, Halnote, Panasonic SRAM and the RTC settings.
         Get it with <b>“Get blank SRAM.NVR”</b>, put it on the board under <code>games/MSX1/</code> (any folder works),
@@ -442,6 +451,8 @@ en:{
   optional:"optional", forcedTag:"forced", hashes:n=>`${n} hashes accepted`,
   unpin:"Undo", pin:"Force", unpinTitle:"Undo the forced file", pinTitle:"Put any file in this slot (no hash check)",
   tipBlocked:n=>`The red lines are the ${n} ROM(s) blocking this pack. Click one to highlight it in the "Missing ROMs" list on the left.`,
+  tipBlockedHere:n=>`The red lines are the ${n} ROM(s) blocking this pack. Click one to outline the machines that need the same ROM.`,
+  tipSame:n=>` Machines that need the selected ROM: ${n}.`,
   tipOpt:n=>`All required ROMs are present. The ${n} orange line(s) are optional: the pack is still built and only that device stays empty.`,
   tipAll:"All required ROMs are present.",
   tipForced:n=>` ${n} slot(s) hold a forced file. Their hashes were not checked, so the pack is not guaranteed to work.`,
@@ -455,7 +466,7 @@ ja:{
   resHd:"今回入れたファイル", resNames:(f,n)=>n?`${f} ほか${n}個`:f,
   cSeen:"確認", cAdded:"新規", cIgn:"不使用", cSkip:"読めず",
   resDup:n=>`既にあったROM ${n}個はそのままです。`, logHd:"記録をすべて表示",
-  synthSub:"FS-A1ST・FS-A1GTのファームウェアとHB-F1XDのディスクROMから、ここで作りました。パックには自動で入ります。",
+  synthSub:"turbo RディスクROMはFS-A1ST・FS-A1GTのファームウェアとHB-F1XDのディスクROMから、MegaFlashROM SCC+ SDのイメージは公式のNextorカーネルから、ここで作りました。パックには自動で入ります。",
   boardHd:"ボードに入れる",
   board1:"パックのzipをSDカードの <code>games/MSX1/MSX/</code> に展開します。",
   board2:"FM-PAC・GameMaster2・Halnote・Panasonic SRAM・RTC設定のセーブには、SRAM.NVRが一度だけ必要です。ボードの <code>games/MSX1/</code>（どこでも可）に置き、OSDの <b>SRAM(PAC/Turbo-R/...)</b> で選ぶとコアが記憶します。パックのzipには入っていません。",
@@ -473,7 +484,7 @@ ja:{
   theme:"テーマ", store:"ROM保管庫", dropHint:"ROMファイル・フォルダ・ZIPをここにドロップしてください",
   pickFiles:"ファイルを選択", pickDir:"フォルダを選択",
   mFiles:"読み込んだファイル", mHashes:"使えるROM", mNeeded:"必要なROM", mReady:"ビルド可能",
-  synthHd:"合成したturbo RディスクROM", missHd:"足りないROM",
+  synthHd:"このページが作ったROM", missHd:"足りないROM",
   sramNote:`<b>SRAM.NVRはパックのzipに入っていません。一度だけ自分でコピーしてください。</b>
         FM-PAC・GameMaster2・Halnote・Panasonic SRAM・RTC設定のセーブファイルです。
         <b>「空のSRAM.NVRを取得」</b>で取得してボードの<code>games/MSX1/</code>（どこでも可）に置き、
@@ -514,6 +525,8 @@ ja:{
   optional:"なくても可", forcedTag:"強制指定", hashes:n=>`ハッシュ${n}種を許容`,
   unpin:"解除", pin:"指定", unpinTitle:"強制指定を元に戻します", pinTitle:"任意のファイルをこの位置に入れます（ハッシュ確認なし）",
   tipBlocked:n=>`赤い行が、このパックを止めているROM ${n}個です。クリックすると左の「足りないROM」一覧で同じ項目を示します。`,
+  tipBlockedHere:n=>`赤い行が、このパックを止めているROM ${n}個です。クリックすると、同じROMが必要な機種を枠で示します。`,
+  tipSame:n=>` 選んだROMが必要な機種：${n}機種。`,
   tipOpt:n=>`必要なROMはすべてそろっています。オレンジの行 ${n}個はなくてもパックが作られ、そのデバイスだけが空になります。`,
   tipAll:"必要なROMはすべてそろっています。",
   tipForced:n=>` 強制指定した位置が${n}個あります。ハッシュを確認していないため、動作は保証されません。`,
@@ -1230,7 +1243,8 @@ function render(){
   for(const m of DATA.machines) for(const n of romNeeds(m)){
     if(pickHash(n)) continue;
     let e=miss.get(n.h);
-    if(!e){ e={f:n.f, req:0, opt:0}; miss.set(n.h,e); }
+    if(!e){ e={f:n.f, names:new Set(), req:0, opt:0}; miss.set(n.h,e); }
+    e.names.add(n.f);          // the same ROM under another machine's file name
     if(n.opt) e.opt++; else e.req++;
   }
   const missSorted=[...miss].sort((a,b)=>b[1].req-a[1].req || b[1].opt-a[1].opt || a[1].f.localeCompare(b[1].f));
@@ -1247,15 +1261,17 @@ function render(){
   $("missingWrap").hidden=miss.size===0;
   $("missCount").textContent=miss.size?`(${miss.size})`:"";
   $("missingList").innerHTML="";
-  for(const [h,e] of missSorted.slice(0,80)){
+  for(const [h,e] of missSorted){
     const li=document.createElement("li");
-    li.dataset.h=h; li.title=h;
+    const names=[...e.names];
+    li.dataset.h=h; li.title=[...names,h].join("\n");
     if(focusHash===h) li.classList.add("hit");
-    const n=document.createElement("span"); n.className="n"; n.textContent=e.f;
+    const n=document.createElement("span"); n.className="n";
+    n.textContent=focusHash===h ? names.join(" / ") : names[0]+(names.length>1?` +${names.length-1}`:"");
     const c=document.createElement("span"); c.className="c";
     c.textContent=(e.req?t("missReq",e.req):"") + (e.opt?(e.req?" + ":"")+t("missOpt",e.opt):"");
     li.append(n,c);
-    li.addEventListener("click",()=>{ focusHash = focusHash===h ? null : h; render(); scrollToRow(); });
+    li.addEventListener("click",()=>{ focusHash = focusHash===h ? null : h; render(); showHits(); scrollToRow(); });
     $("missingList").appendChild(li);
   }
 
@@ -1298,12 +1314,27 @@ function detail(m,needs){
     d.appendChild(r);
   }
   const tip=document.createElement("div"); tip.className="tip";
-  tip.textContent = noReq ? t("tipBlocked",noReq) : (noOpt ? t("tipOpt",noOpt) : t("tipAll"));
+  tip.textContent = noReq ? t(listBeside()?"tipBlocked":"tipBlockedHere",noReq) : (noOpt ? t("tipOpt",noOpt) : t("tipAll"));
   if(nForced) tip.textContent += t("tipForced",nForced);
+  if(noReq&&!listBeside()&&needs.some(n=>n.h===focusHash&&!pickHash(n)))
+    tip.textContent += t("tipSame",DATA.machines.filter(x=>romNeeds(x).some(n=>n.h===focusHash)).length);
   d.appendChild(tip);
   return d;
 }
-const scrollToMissing=()=>{ const el=$("missingList").querySelector("li.hit"); if(el) el.scrollIntoView({block:"nearest"}); };
+//  The "missing ROMs" list stands beside the machines only in a wide window and after the first
+//  file.  Before that it is hidden, and in a narrow window it is far above: pointing there would
+//  do nothing, or throw the reader off the machine just opened.
+const narrow=matchMedia("(max-width:860px)");
+const listBeside=()=>!narrow.matches && !document.querySelector(".wrap").classList.contains("first");
+narrow.addEventListener("change",()=>render());
+const scrollToMissing=()=>{ const el=$("missingList").querySelector("li.hit"); if(el&&listBeside()) el.scrollIntoView({block:"nearest"}); };
+//  A ROM picked in the list, but the filter or the search hides every machine that needs it.
+function showHits(){
+  if(!focusHash||$("list").querySelector(".row.hit")) return;
+  query=""; $("q").value=""; onlyReady=false;
+  $("fAll").setAttribute("aria-pressed","true"); $("fReady").setAttribute("aria-pressed","false");
+  render();
+}
 const scrollToRow=()=>{ const el=$("list").querySelector(".row.hit"); if(el) el.scrollIntoView({block:"nearest",behavior:"smooth"}); };
 
 function renderList(){
@@ -1339,8 +1370,11 @@ function renderList(){
         const open=opened.has(m.name);
         btn.className="btn btn-ghost btn-sm"; btn.setAttribute("aria-expanded",String(open));
         btn.textContent=open?t("hideMissing"):t("showMissing",st.missing.length);
+        btn.dataset.m=m.name;
         btn.addEventListener("click",e=>{ e.stopPropagation();
-          if(opened.has(m.name)) opened.delete(m.name); else opened.add(m.name); render(); });
+          if(opened.has(m.name)) opened.delete(m.name); else opened.add(m.name); render();
+          //  render() rebuilt the row: keep the keyboard focus on this button
+          for(const b of $("list").querySelectorAll("button[data-m]")) if(b.dataset.m===m.name) b.focus({preventScroll:true}); });
       }else{
         btn.className="btn btn-primary btn-sm"; btn.textContent=t("get");
         btn.addEventListener("click",e=>{ e.stopPropagation(); buildOne(m); });

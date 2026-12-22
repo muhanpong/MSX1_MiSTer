@@ -57,6 +57,15 @@ the page and must track `createMSXpack.py`. They are ordered lists whose index *
 value written to the pack, so entries are only ever appended — the same rule as
 `mapper_typ_t` in `rtl/package.sv`.
 
+## The missing-ROM view
+
+`node test_missing.js packbuilder.html` opens the page as a local file (`file://`) and clicks
+through it in four window sizes, before and after the first file: the "show missing" button, the
+red lines, the "Missing ROMs" list. That list stands beside the machines only in a window wider
+than 860 px and after the first file; elsewhere a red line outlines the machines that need the
+same ROM and the text says so. The page at 8a7d482 fails it (35 checks): the list was hidden or
+far above, cut at 80 of 98 ROMs, and named a shared ROM by another machine's file name.
+
 ## Verified against the Python
 
 `test_packbuilder.sh [page] [ROM dir]` reruns this check: it builds the store with
