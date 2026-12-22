@@ -45,7 +45,8 @@ side_skip() { echo "SIDECAR-SKIP: $1 -- no $SIDE_DIR/$SIDE for this build"; }
 MAP_T=$(stat -c %Y "$MAP" 2>/dev/null || echo 0)
 CONF=$(grep -m1 '^; CONF_STR ' "$MAP" 2>/dev/null | sed -e 's/^; CONF_STR *; //' -e 's/ *; String *;[[:space:]]*$//')
 CDATE=$(printf '%s' "$CONF" | grep -o ';V,v[0-9]\{6\}' | tail -1 | cut -c5-)
-NDATE=$(printf '%s' "$NAME" | grep -o '^MSX1_[0-9]\{8\}' | cut -c8-13)
+#  MSX1_ (up to 20261207a), MSX1v_ (V9968 core), MSX1n_ (V9990 core)
+NDATE=$(printf '%s' "$NAME" | sed -n 's/^MSX1[vn]\{0,1\}_[0-9]\{2\}\([0-9]\{6\}\).*/\1/p')
 if   [ "$MAP_T" -lt "$START" ];          then side_skip "map.rpt ($(date -d @$MAP_T +%T)) is older than the build start"
 elif [ "$MAP_T" -gt "$RBF_T" ];          then side_skip "map.rpt is newer than MSX1.rbf"
 elif [ "${CONF%%;*}" != "MSX1" ];        then side_skip "CONF_STR not found or does not start with MSX1"

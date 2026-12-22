@@ -4,7 +4,7 @@
 
 ## 바로 쓰기
 
-1. `releases/MSX1_20261221a_sdram128v9968_c3ba45b.rbf`를 `_Computer/`에 복사한다.
+1. `releases/MSX1v_20261221a_sdram128v9968_c3ba45b.rbf`를 `_Computer/`에 복사한다.
 2. 기계 팩·FW 팩을 넣는다([팩 만들기](#machine-and-fw-packs)).
 3. SDRAM이 필요하다. 128MB 권장(실기 확인).
 
