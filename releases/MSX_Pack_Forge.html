@@ -133,6 +133,9 @@ header.top .spacer{flex:1}
 .toast.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
 .toast.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
 .saveinfo{font-size:12px;color:var(--ink-3);margin-left:auto}
+.intro .hero .dropmsg,.drop .dropmsg{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}
+.intro .hero .dropmsg{font-size:14px;margin:0}
+.intro .hero .dropmsg.err,.drop .dropmsg.err{color:var(--bad)}
 .hidden-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 /* ---- drop result, board section, row actions ---- */
 .result{margin-top:14px;border-top:1px solid var(--line-soft);padding-top:12px}
@@ -229,6 +232,7 @@ header.top .spacer{flex:1}
         <button class="btn btn-primary" id="heroFiles" data-i18n="pickFiles"></button>
         <button class="btn btn-ghost" id="heroDir" data-i18n="pickDir"></button>
       </div>
+      <p class="dropmsg" id="heroMsg" role="status" hidden></p>
       <details><summary data-i18n="howHd"></summary><p class="note" data-i18n="romNote"></p></details>
     </div>
     <ol class="steps">
@@ -247,6 +251,7 @@ header.top .spacer{flex:1}
             <p data-i18n="dropHint"></p>
             <button class="btn btn-primary btn-sm" id="pickFiles" data-i18n="pickFiles"></button>
             <button class="btn btn-ghost btn-sm" id="pickDir" data-i18n="pickDir"></button>
+            <p class="dropmsg" id="dropMsg" role="status" hidden></p>
           </div>
           <div class="bar"><i id="bar"></i></div>
           <dl class="meter">
@@ -356,6 +361,7 @@ ko:{
   noGzip:"이 브라우저가 gzip을 풀지 못함", gzFail:"gzip 해제 실패", zipRead:"ZIP을 읽지 못함", inflateFail:"압축 해제 실패",
   noFilesUri:s=>`파일이 아니라 링크만 받았습니다(${s}). Dolphin의 원격(smb·sftp)·압축 파일 안·검색·최근 항목에서 끌어오면 이렇게 됩니다. 로컬 폴더에 복사한 뒤 끌어오거나 [파일 선택]·[폴더 선택] 버튼을 쓰세요.`,
   noFilesLocal:"브라우저가 파일을 넘겨주지 않았습니다. [파일 선택]·[폴더 선택] 버튼으로 골라 주세요.", noFiles:"놓은 것 중에 파일이 없습니다.",
+  dropUnread:(n,s)=>`읽지 못한 항목 ${n}개: ${s}. [파일 선택]·[폴더 선택] 버튼으로 골라 주세요.`,
   diskLen:n=>`디스크 ROM 길이 ${n}`, hbLen:n=>`HB-F1XD ROM 길이 ${n}`,
   mysize:"MYSIZE 자리가 다릅니다", hbTail:"HB-F1XD 끝 64바이트가 비어 있지 않습니다",
   device:"장치", unforced:k=>`강제 지정 해제 · ${k}`,
@@ -430,6 +436,7 @@ en:{
   noGzip:"this browser cannot decompress gzip", gzFail:"gzip decompression failed", zipRead:"could not read the ZIP", inflateFail:"decompression failed",
   noFilesUri:s=>`Only links arrived, not files (${s}). Dolphin does this for remote places (smb, sftp), the inside of an archive, search results and recent files. Copy them to a local folder first, or use Choose files / Choose folder.`,
   noFilesLocal:"The browser passed no files. Pick them with Choose files / Choose folder.", noFiles:"Nothing in the drop was a file.",
+  dropUnread:(n,s)=>`${n} item(s) could not be opened: ${s}. Pick them with Choose files / Choose folder.`,
   diskLen:n=>`disk ROM length ${n}`, hbLen:n=>`HB-F1XD ROM length ${n}`,
   mysize:"the MYSIZE location differs", hbTail:"the last 64 bytes of the HB-F1XD ROM are not empty",
   device:"device", unforced:k=>`Forced slot cleared · ${k}`,
@@ -504,6 +511,7 @@ ja:{
   noGzip:"このブラウザはgzipを展開できません", gzFail:"gzipの展開に失敗", zipRead:"ZIPを読めません", inflateFail:"展開に失敗",
   noFilesUri:s=>`ファイルではなくリンクだけが届きました（${s}）。Dolphin でリモート（smb・sftp）、アーカイブの中、検索結果、最近使った項目からドラッグするとこうなります。ローカルのフォルダーにコピーしてからドラッグするか、［ファイルを選択］・［フォルダを選択］を使ってください。`,
   noFilesLocal:"ブラウザがファイルを渡しませんでした。［ファイルを選択］・［フォルダを選択］で選んでください。", noFiles:"ドロップされたものにファイルがありません。",
+  dropUnread:(n,s)=>`開けなかった項目 ${n}個：${s}。［ファイルを選択］・［フォルダを選択］で選んでください。`,
   diskLen:n=>`ディスクROMの長さ ${n}`, hbLen:n=>`HB-F1XD ROMの長さ ${n}`,
   mysize:"MYSIZEの位置が異なります", hbTail:"HB-F1XD ROMの末尾64バイトが空ではありません",
   device:"デバイス", unforced:k=>`強制指定を解除 · ${k}`,
@@ -1072,7 +1080,7 @@ function renderResult(){
   $("resDup").hidden=!r.dup; if(r.dup) $("resDup").textContent=t("resDup",r.dup);
   $("resErr").hidden=!r.skipped; if(r.skipped) $("resErr").textContent=t("skipped",r.skipped,fmtNotes(r.notes),r.skipped>r.notes.length);
 }
-async function addFiles(list){
+async function addFiles(list,unread=[]){
   let added=0, seen=0, ignored=0, skipped=0, dup=0;
   const notes=[];
   const onSkip=(n,why)=>{ skipped++; if(notes.length<4) notes.push({n:n.split("/").pop(),why}); };
@@ -1090,6 +1098,8 @@ async function addFiles(list){
     }
     store.set(h,mkFile()); added++;
   };
+  for(const n of unread) onSkip(n,null);
+  if(unread.length) log(t("readFail",unread.slice(0,4).join(", ")),true);
   for(const f of list){
     try{
       const head=new Uint8Array(await f.slice(0,4).arrayBuffer());
@@ -1122,19 +1132,45 @@ function noFilesWhy(uris){
   if(u.length) return t("noFilesLocal");
   return t("noFiles");
 }
+//  Everything in a drop: {files, unread}, unread = names that could not be opened.
+//  Chromium refuses to open a FileSystemEntry (EncodingError) on a page without an origin --
+//  this page as a local file (file://), or in a sandbox -- so a dropped file is taken as the
+//  File the item carries, and a folder there through its FileSystemHandle.
 async function entriesFrom(dt){
-  const out=[], walk=async (entry,path)=>{
-    if(entry.isFile) await new Promise(r=>entry.file(f=>{out.push(f);r();},r));
-    else if(entry.isDirectory){
-      const rd=entry.createReader();
-      for(;;){ const batch=await new Promise(r=>rd.readEntries(r,()=>r([])));
-        if(!batch.length) break;
-        for(const e of batch) await walk(e,path+"/"+e.name); }
-    }
+  //  Take everything now: the DataTransfer is empty after the first await.
+  const handleOf=i=>{ try{ return i.getAsFileSystemHandle().catch(()=>null); }catch(e){ return null; } };
+  const plain=[...dt.files||[]];
+  const items=[...dt.items].filter(i=>i.kind!=="string").map(i=>{
+    const entry=i.webkitGetAsEntry?i.webkitGetAsEntry():null, file=i.getAsFile?i.getAsFile():null;
+    return {entry, file, handle:entry&&entry.isDirectory&&self.origin==="null"?handleOf(i):null};
+  });
+  const viaEntry=async(en,got,bad)=>{
+    if(en.isFile) return new Promise(r=>en.file(f=>{got.push(f);r();},()=>{bad.push(en.name);r();}));
+    const rd=en.createReader();
+    for(;;){ const batch=await new Promise(r=>rd.readEntries(r,()=>r(null)));
+      if(!batch){ bad.push(en.name+"/"); return; }
+      if(!batch.length) return;
+      for(const e of batch) await viaEntry(e,got,bad); }
   };
-  const items=[...dt.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
-  if(items.length){ for(const e of items) await walk(e,""); return out; }
-  return [...dt.files];
+  const viaHandle=async(h,got,bad)=>{
+    try{
+      if(h.kind==="file") got.push(await h.getFile());
+      else for await(const c of h.values()) await viaHandle(c,got,bad);
+    }catch(e){ bad.push(h.name||"?"); }
+  };
+  const files=[], unread=[];
+  for(const {entry,file,handle} of items){
+    if(file&&!(entry&&entry.isDirectory)){ files.push(file); continue; }
+    if(!entry) continue;
+    let got=[], bad=[];
+    await viaEntry(entry,got,bad);
+    const h=bad.length?await handle:null;
+    if(h){ const got2=[], bad2=[]; await viaHandle(h,got2,bad2);
+      if(got2.length>got.length||bad2.length<bad.length){ got=got2; bad=bad2; } }
+    for(const f of got) files.push(f);
+    for(const n of bad) unread.push(n);
+  }
+  return {files:items.length?files:plain, unread};
 }
 
 /* ---------- 내려주기 ----------
@@ -1416,19 +1452,24 @@ $("pickDir").addEventListener("click",()=>dirInput.click());
 for(const drop of [$("drop"),$("hero")]){
   ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("hot");}));
   ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("hot");}));
-  drop.addEventListener("drop",async e=>{ e.preventDefault();
-    //  Read everything the DataTransfer holds now: it is empty after the first await.
-    const dt=e.dataTransfer, uris=Array.from(dt.types||[]).includes("text/uri-list")?dt.getData("text/uri-list"):"";
-    log(t("reading"));
-    const list=await entriesFrom(dt);
-    if(list.length){ addFiles(list); return; }
-    log(noFilesWhy(uris),true);
-  });
 }
+//  What became of the drop, where it was dropped: the log is out of sight until a file is read.
+function dropNote(msg,bad){
+  for(const id of ["heroMsg","dropMsg"]){ const e=$(id); e.textContent=msg; e.hidden=!msg; e.className="dropmsg"+(bad?" err":""); }
+}
+//  Anywhere on the page, not only on the two marked areas.
+document.addEventListener("drop",async e=>{ e.preventDefault();
+  //  Read everything the DataTransfer holds now: it is empty after the first await.
+  const dt=e.dataTransfer, uris=Array.from(dt.types||[]).includes("text/uri-list")?dt.getData("text/uri-list"):"";
+  log(t("reading")); dropNote(t("reading"));
+  const {files,unread}=await entriesFrom(dt);
+  if(files.length){ await addFiles(files,unread); dropNote(""); return; }
+  const why=unread.length ? t("dropUnread",unread.length,unread.slice(0,4).join(", ")+(unread.length>4?" …":"")) : noFilesWhy(uris);
+  log(why,true); dropNote(why,true);
+});
 $("heroFiles").addEventListener("click",()=>fileInput.click());
 $("heroDir").addEventListener("click",()=>dirInput.click());
 document.addEventListener("dragover",e=>e.preventDefault());
-document.addEventListener("drop",e=>e.preventDefault());
 $("q").addEventListener("input",e=>{ query=e.target.value.trim().toLowerCase(); render(); });
 $("fAll").addEventListener("click",()=>{onlyReady=false;$("fAll").setAttribute("aria-pressed","true");
   $("fReady").setAttribute("aria-pressed","false");render();});

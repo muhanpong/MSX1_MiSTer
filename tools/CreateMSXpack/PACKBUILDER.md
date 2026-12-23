@@ -57,6 +57,15 @@ the page and must track `createMSXpack.py`. They are ordered lists whose index *
 value written to the pack, so entries are only ever appended — the same rule as
 `mapper_typ_t` in `rtl/package.sv`.
 
+## Dropping files
+
+`node test_dropreal.js packbuilder.html` makes the browser drop real files, folders and a ZIP on
+the page, opened as a local file (`file://`) and over `http://`. On a `file://` page Chromium
+refuses to open what `webkitGetAsEntry()` returns (`EncodingError`), so there a file is taken
+from the item itself and a folder through `getAsFileSystemHandle()`. `test_dragdrop.js` uses
+look-alikes of the browser's objects and cannot see this: the page at a1c1cd2 passes it and
+fails `test_dropreal.js` (18 checks). Not tested in Firefox or Safari.
+
 ## The missing-ROM view
 
 `node test_missing.js packbuilder.html` opens the page as a local file (`file://`) and clicks
