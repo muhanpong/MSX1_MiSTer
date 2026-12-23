@@ -59,6 +59,7 @@ module tb_y8960;
    task automatic regw(input [7:0] p, input [7:0] r, input [7:0] v); iow(p, r); ticks(12); iow(p + 8'd1, v); ticks(84); endtask
 
    task automatic expect_pcm(input int want, input string what);
+      ticks(24);     // the volume stage takes a few clocks (y8960_cart.sv)
       if (int'(pcm_out) != want) begin errors++; $display("FAIL %s: PCM %0d (want %0d)", what, pcm_out, want); end
       else $display("ok   %s: PCM %0d", what, pcm_out);
    endtask

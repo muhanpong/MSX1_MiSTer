@@ -174,6 +174,13 @@ TMPDIR=/tmp/qtmp Q=~/qshim REV=MSX1_V9968 ASM=1 SEED=42 tools/sdram128/compile.s
   fit 33. `compile.sh` refuses to start while it sees another Quartus; run the second one under
   `unshare -p -f --mount-proc`.
 - Quartus rewrites `MSX1.qpf` in the copy: build in a copy, never commit that.
+- **A change anywhere can change how the SDRAM controller is synthesised.** 9f156fd (Y8960 PCM
+  volume as a one-step multiply) left `sdram_tdm.sv` untouched, but the map report had it at 1036
+  ALUTs instead of 1115, and 10 seeds out of 10 failed, 7 of them in clk_sdram. With the multiply
+  in two registered steps it is at 1105 and SEED 44 passes (+0.046 ns; 42 and 43 miss by 0.065).
+  So when seeds that used to pass fail by tenths of a ns: compare `|sdram_tdm:sdram|` in
+  "Resource Utilization by Entity" of the two map reports (map alone, 9 minutes) and fit the
+  previous release at the same seed before trying more seeds.
 - At c3ba45b: SEED 41 -0.009 ns (clk_vdp, V9968 screen mode path: no rbf), SEED 42 +0.009 ns.
   `check_timing.sh` judges the default corner only (Slow 100 C). SEED 42 in the others: Slow -40 C
   setup -0.091 ns (HDMI clock), both Fast corners pass. Whether earlier releases met Slow -40 C is

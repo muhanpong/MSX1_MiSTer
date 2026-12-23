@@ -376,8 +376,15 @@ tr_pcm #(.BUILTIN(0)) u_tr_pcm (
 //  20261207a (64 per step, as the machine's turbo R PCM).  The master volume applies, as
 //  upstream.  pcm_s = 127 - value: negated, a rising value is a rising level as before.
 wire signed [8:0]  pcm_n = -{pcm_s[7], pcm_s};
-wire signed [17:0] pcm_m = pcm_n * $signed({1'b0, vclip(master_volume)});
-always_ff @(posedge clk) pcm_out <= pcm_m[16:1];
+//  Registered before and after the multiply.  As one step (9f156fd) it changed how Quartus
+//  synthesises sdram_tdm, which it does not touch: 1036 ALUTs (1115 before, 1105 with this),
+//  and the V9968 build met timing at none of 10 fitter seeds (docs/CLOUD_HANDOFF.md).
+logic signed [8:0]  pcm_nq, pcm_vq;
+logic signed [17:0] pcm_m;
+always_ff @(posedge clk) begin
+   pcm_nq <= pcm_n; pcm_vq <= $signed({1'b0, vclip(master_volume)});
+   pcm_m  <= pcm_nq * pcm_vq; pcm_out <= pcm_m[16:1];
+end
 
 //  The timer counts its clk, upstream the 42.95 MHz system clock (12 x 3.58 MHz).
 //  At ENABLE_DIV = 6 clk is half that: HALF_CLK keeps the periods (sim/y8960 measures).
