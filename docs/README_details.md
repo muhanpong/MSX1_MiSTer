@@ -232,12 +232,17 @@ and lets its own chips play the rest:
   on SLOT B only
 - **While a Y8960 is in a slot the Audio Card is an MSX-AUDIO**, whatever the OSD says (the
   MoonSound shares its OPL3 and is not available then). `C0h`/`C1h` answer once the cartridge's
-  enabler (`7FFFh` bit 0) is set. The ADPCM sample RAM follows the MSX-AUDIO rule above
-  (256 KB with the `MOONSOUND` record in the pack, 32 KB otherwise)
+  enabler (`7FFFh` bit 0) is set. `7FFFh` bit 4 (`OPL2_SEL`, cartridge v0.9.20; 0 after reset)
+  moves them to `C2h`/`C3h`; `7FF2h`/`7FF3h` are not affected. The ADPCM sample RAM follows the
+  MSX-AUDIO rule above (256 KB with the `MOONSOUND` record in the pack, 32 KB otherwise).
+  Programs that find the cartridge by writing `78h` to `7FFFh` and reading `00h` back -- HRA!'s
+  samples before 2026-12-20 -- no longer find it, as on a cartridge from v0.9.20; the newer ones
+  write `68h`. The BIOS (v0.5.7 looked at) always writes bit 4 as 0
 - **Mixer volume registers** (`7FF7h`-`7FFAh`, `7FFDh`, `7FFEh`; 0-128) act on top of the OSD
   volumes: SSG on every PSG, OPLL on the OPLL, OPL2 on the Audio Card's output, SCC on every
-  SCC, OPM on the OPM, and the master on all of those. Key click, cassette input and the
-  turbo R PCM are not affected. With no cartridge every factor is exactly 1
+  SCC, OPM on the OPM, and the master on all of those and on the cartridge's PCM. Key click,
+  cassette input and a turbo R's own PCM are not affected. With no cartridge every factor is
+  exactly 1
 - **Timer**: counts in units of the cartridge's 42.95 MHz system clock, as the BIOS expects
   (the core clocks it at 21.48 MHz and steps it by two)
 - **System controller** (I/O `40h`-`42h`): the detection part programs use to find the
@@ -251,14 +256,18 @@ and lets its own chips play the rest:
   function (I/O `43h`-`4Fh`, the cartridge's flash updater: `42h` never reports it). The OPLL
   voices are the YM2413's own; the cartridge's bank 0 is a re-creation that differs slightly
   in 13 of the 15 melodic voices
-- **turbo R PCM** (upstream v0.9.19): on a pack that is not a turbo R, a Y8960 in a slot turns on
-  the machine's PCM at `A4h`/`A5h` as the cartridge has it -- writes and playback only, the
-  ports do not answer reads, and MUTE (`A5h` bit 1, 0 after reset) silences the PCM alone.
-  `A5h` bit 0 is the cartridge's: 0 = double buffer (the D/A takes an `A4h` value on the next
-  15.7 kHz tick), 1 = single buffer -- the other way round from the turbo R's BUFF (the
-  20261207a rbf has the turbo R's meaning here). On a turbo R pack the machine's own PCM
-  is used as before. The cartridge's 1-bit sound port is
-  the machine's PPI click, already there (`sim/turbor_pcm/run.sh`)
+- **turbo R PCM**: upstream's own module (`tr_pcm`, v0.9.21; up to 20261221a a mode of the
+  core's turbo R PCM). Memory mapped at `7FE0h` (write: sample, read: a 2-bit counter at
+  15.7 kHz that a write does not clear) and `7FE1h` (control, reads back; bit 7 = comparator),
+  visible like `7FF0h`-`7FFFh`: RAM mode off or a ROM bank at `6000h`. `CALL PCM PLAY` of the
+  cartridge BIOS v0.5.8 uses it on machines that are not a turbo R. I/O `A4h`/`A5h` write the
+  same registers and do not answer reads; on a turbo R pack they stay with the machine's own
+  PCM (on the hardware both sound). Control bit 1 = 0, the reset state, silences this PCM
+  alone; bit 0: 0 = double buffer (the D/A takes a sample on the next tick), 1 = single buffer,
+  the other way round from the turbo R's BUFF (the 20261207a rbf has the turbo R's meaning).
+  The cartridge's 1-bit sound port is the machine's PPI click, already there. The longer pulse
+  of v0.9.21 is not taken: it is for the cartridge's I2S output, which looks at the level every
+  10.6 us, while MiSTer's audio filter runs at about 7 MHz (`sim/y8960/run.sh`)
 - **PCM_BSY** (status bit 0): with a Y8960 in a slot R#07 RESET applies first, so `A1h` / `81h`
   leave it 0; the MSX-AUDIO card keeps the Y8950's rule (START as written, `A1h` sets it).
   The 20261207a rbf has the Y8950's rule for both (fixed in 20261221a,
@@ -267,12 +276,14 @@ and lets its own chips play the rest:
   earlier one by choice
 - **Spec test ROM**: `tools/y8960test/` (0BSD, no BIOS code; release
   `Y8960_SPECTEST_20261207_71e30bb.rom`). Loaded on the OSD row in place of the BIOS, it runs
-  18 tests at boot -- system controller, I/O enabler 2, the mapper (ROM banks, 6-bit bank
+  18 tests at boot (version 1.1, in the source tree: 20, with the two features of cartridge
+  v0.9.20, n/a before it) -- system controller, I/O enabler 2, the mapper (ROM banks, 6-bit bank
   number, regions, RAM read-only / RAM mode, SCC bank), closed ports, OPL2 status and timer 1,
   ADPCM RAM 256 KB, the PCM_BSY rule, OPM timer A, MSX-TIMER -- and prints PASS / FAIL.
   openMSX FS-A1GT: 18 / 18; the same image on a plain SCC or ASCII8 mapper fails 12 / 16
 - Checks: `sim/y8960/run.sh` (the wrapper alone; the core's 21.48 MHz clocking against
-  upstream's 42.95 MHz), `sim/fullsys/yprobe/run.sh` (through the whole machine)
+  upstream's 42.95 MHz), `sim/fullsys/yprobe/run.sh` (through the whole machine; runs with the
+  C-BIOS MSX2 pack too)
 
 ### MoonSound (YMF278B / OPL4)
 Full OPL4 emulation — OPL3-compatible FM plus the PCM wavetable engine.

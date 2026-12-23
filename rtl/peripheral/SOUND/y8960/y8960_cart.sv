@@ -13,9 +13,9 @@
 //   SCC              the SCC of the cartridge's slot
 //   OPM              upstream IKAOPM + its wrapper
 //   timer, enablers  upstream
-//   turbo R PCM      (upstream v0.9.19) the machine's turbor PCM: on a turbo R pack the
-//                    machine's own; on any other pack A4h/A5h as the cartridge's,
-//                    write-only, MUTE silencing the PCM alone (msx.sv pcm_cart)
+//   turbo R PCM      upstream tr_pcm: 7FE0h/7FE1h read and write (v0.9.20), I/O A4h/A5h
+//                    write only.  On a turbo R pack the I/O writes stay with the
+//                    machine's own PCM (pcm_io = 0; on the hardware both would sound)
 //   1-bit sound      (upstream v0.9.19) the machine's PPI click already sounds
 //
 // What the reused chips do not have is given up: the per-channel pan registers, the
@@ -66,9 +66,13 @@ module y8960_cart
    // ---- claimed I/O ports ----
    output               io_en_ssg,     // A0h-A3h
    output               io_en_opll,    // 7Ch-7Dh
-   output               io_en_opl2,    // C0h-C1h
+   output               io_en_opl2,    // C0h-C1h, or C2h-C3h with io_opl2_sel
+   output               io_opl2_sel,   // 7FFFh bit 4 (v0.9.20): the OPL2 is at C2h-C3h
    output               io_en_opm,     // 7Eh-7Fh
    output               io_en_timer,   // B0h-B3h
+   // ---- turbo R PCM ----
+   input                pcm_io,        // it takes I/O writes to A4h/A5h (no turbo R in the machine)
+   output logic signed [15:0] pcm_out, // master volume included, 64 per step
    // ---- audio ----
    output signed [23:0] audio_l,
    output signed [23:0] audio_r,
@@ -250,16 +254,18 @@ assign opll_mio_wr = mio_wr & (cpu_addr[3:1] == 3'b010);
 // ---------------------------------------------------------------------------------
 // Upstream blocks
 // ---------------------------------------------------------------------------------
-wire        bus_timer_cs, bus_opl2_cs, bus_opll_cs, bus_opm_cs, bus_sysctrl_cs;
-wire        bus_timer_ready, bus_ssg_ready, bus_opm_ready;
-wire  [7:0] bus_timer_rdata, bus_ssg_rdata, bus_opm_rdata, bus_decode_rdata;
-wire        bus_timer_rdata_en, bus_ssg_rdata_en, bus_opm_rdata_en, bus_decode_rdata_en;
+wire        bus_timer_cs, bus_opl2_cs, bus_opll_cs, bus_opm_cs, bus_sysctrl_cs, bus_pcm_cs;
+wire        bus_timer_ready, bus_ssg_ready, bus_opm_ready, bus_pcm_ready;
+wire  [7:0] bus_timer_rdata, bus_ssg_rdata, bus_opm_rdata, bus_decode_rdata, bus_pcm_rdata;
+wire        bus_timer_rdata_en, bus_ssg_rdata_en, bus_opm_rdata_en, bus_decode_rdata_en, bus_pcm_rdata_en;
 wire        timer_intr_n, opm_intr_n;
 
 wire  [7:0] bus_sc_rdata;
 wire        bus_sc_rdata_en;
-assign bus_rdata    = bus_timer_rdata & bus_ssg_rdata & bus_opm_rdata & bus_decode_rdata & bus_sc_rdata;
-assign bus_rdata_en = bus_timer_rdata_en | bus_ssg_rdata_en | bus_opm_rdata_en | bus_decode_rdata_en | bus_sc_rdata_en;
+assign bus_rdata    = bus_timer_rdata & bus_ssg_rdata & bus_opm_rdata & bus_decode_rdata & bus_sc_rdata &
+                      bus_pcm_rdata;
+assign bus_rdata_en = bus_timer_rdata_en | bus_ssg_rdata_en | bus_opm_rdata_en | bus_decode_rdata_en | bus_sc_rdata_en |
+                      bus_pcm_rdata_en;
 assign irq          = ~(timer_intr_n & opm_intr_n);
 
 //  The OPLL, OPL2 and SCC selects go to chips of the machine, which take the cycle
@@ -274,6 +280,8 @@ y8960_address_decode u_address_decode (
    .bus_timer_ready(bus_timer_ready), .bus_opll_ready(1'b1), .bus_opl2_ready(1'b1),
    .bus_ssg_ready(bus_ssg_ready), .bus_scc_ready(1'b1), .bus_opm_ready(bus_opm_ready),
    .bus_sysctrl_ready(1'b1),
+   .bus_pcm_cs(bus_pcm_cs), .bus_pcm_ready(bus_pcm_ready),
+   .bus_ppi_cs(), .bus_ppi_ready(1'b1),              // the 1-bit sound: the machine's PPI click
    .memory_io_en(mixer_reg_en), .led()
 );
 
@@ -325,19 +333,21 @@ end
 assign bus_sc_rdata    = sc_rdata_r;
 assign bus_sc_rdata_en = sc_rdata_en_r;
 
-// I/O enablers: a copy of the decoder's own registers (7FF6h bit0; 7FFFh bits 0,1,2,7),
+// I/O enablers: a copy of the decoder's own registers (7FF6h bit0; 7FFFh bits 0,1,2,4,7),
 // for the core.  Same write condition as the decoder.
-logic en_opll, en_opl2, en_ssg, en_opm, en_timer;
+logic en_opll, en_opl2, en_ssg, en_opm, en_timer, opl2_sel;
 wire  mio_bus_wr = bus_valid & ~bus_io & bus_write & mixer_reg_en & (bus_address[15:4] == 12'h7FF);
 always_ff @(posedge clk) begin
    if (reset) begin
       en_opll <= 1'b0; en_opl2 <= 1'b0; en_ssg <= 1'b0; en_opm <= 1'b0; en_timer <= 1'b0;
+      opl2_sel <= 1'b0;
    end else if (mio_bus_wr & bus_address[3:0] == 4'h6) begin
       en_opll <= bus_wdata[0];
    end else if (mio_bus_wr & bus_address[3:0] == 4'hF) begin
       en_opl2  <= bus_wdata[0];
       en_ssg   <= bus_wdata[1];
       en_opm   <= bus_wdata[2];
+      opl2_sel <= bus_wdata[4];
       en_timer <= bus_wdata[7];
    end
 end
@@ -346,6 +356,28 @@ assign io_en_opl2  = en_opl2;
 assign io_en_ssg   = en_ssg;
 assign io_en_opm   = en_opm;
 assign io_en_timer = en_timer;
+assign io_opl2_sel = opl2_sel;
+
+// ---------------------------------------------------------------------------------
+// turbo R PCM (upstream tr_pcm, BUILTIN = 0).  Its enable is 21.48 MHz: every clk here,
+// every second clk at upstream's 42.95 MHz.  The I/O ports do not answer reads.
+// ---------------------------------------------------------------------------------
+logic pcm_half;
+always_ff @(posedge clk) if (reset) pcm_half <= 1'b0; else pcm_half <= ~pcm_half;
+wire signed [7:0] pcm_s;
+tr_pcm #(.BUILTIN(0)) u_tr_pcm (
+   .clk(clk), .reset_n(reset_n), .enable((ENABLE_DIV == 6) | pcm_half),
+   .bus_cs(bus_pcm_cs & (~bus_io | pcm_io)), .bus_io(bus_io), .bus_address(bus_address[0]), .bus_write(bus_write),
+   .bus_valid(bus_valid), .bus_ready(bus_pcm_ready), .bus_wdata(bus_wdata),
+   .bus_rdata(bus_pcm_rdata), .bus_rdata_en(bus_pcm_rdata_en),
+   .sound_in(8'sd0), .sound_out(pcm_s)
+);
+//  Not through u_mixier: there it would be 6 dB below the level it has in this core since
+//  20261207a (64 per step, as the machine's turbo R PCM).  The master volume applies, as
+//  upstream.  pcm_s = 127 - value: negated, a rising value is a rising level as before.
+wire signed [8:0]  pcm_n = -{pcm_s[7], pcm_s};
+wire signed [17:0] pcm_m = pcm_n * $signed({1'b0, vclip(master_volume)});
+always_ff @(posedge clk) pcm_out <= pcm_m[16:1];
 
 //  The timer counts its clk, upstream the 42.95 MHz system clock (12 x 3.58 MHz).
 //  At ENABLE_DIV = 6 clk is half that: HALF_CLK keeps the periods (sim/y8960 measures).
@@ -387,6 +419,7 @@ mixier u_mixier (
    .scc_l(11'sd0), .scc_r(11'sd0), .opm_l(opm_l), .opm_r(opm_r),
    .ssg_volume(ssg_volume), .opll_volume(8'd0), .opl2_volume(8'd0),
    .scc_volume(8'd0), .opm_volume(opm_volume), .master_volume(master_volume),
+   .pcm(8'sd0), .one_bit_sound(1'b0),
    .audio_l_out(audio_l), .audio_r_out(audio_r), .audio_valid(audio_valid)
 );
 

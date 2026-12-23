@@ -10,11 +10,12 @@ Nothing else is changed; re-run after pulling upstream.
 """
 import os, re, shutil, subprocess, sys
 
-# What the core takes: SSG2, the OPM, the timer, the address decoder and the mixer.
+# What the core takes: SSG2, the OPM, the timer, the turbo R PCM (from v0.9.21), the address
+# decoder and the mixer.
 # The cartridge's OPLL, OPL2 + ADPCM and SCC are the machine's own chips
 # (rtl/peripheral/SOUND/y8960/y8960_cart.sv), and the board parts are not needed.
 KEEP = ('src/ssg/', 'src/ikaopm/', 'src/ikaopm_patch/', 'src/mixer/', 'src/pan/', 'src/timer/',
-        'src/y8960_address_decode/')
+        'src/tr_pcm/', 'src/y8960_address_decode/')
 SKIP = ()
 PREFIX = 'Y89_'
 
@@ -26,8 +27,8 @@ PREFIX = 'Y89_'
 PATCHES = (
     ('timer/msx_timer_core.v', 'module msx_timer_core (',
      'module msx_timer_core #( parameter HALF_CLK = 0 ) (   // core patch, tools/y8960/import.py', 1),
-    ('timer/msx_timer_core.v', '\treg\t\t[31:0]\tff_counter;\n',
-     '\treg\t\t[31:0]\tff_counter;\n'
+    ('timer/msx_timer_core.v', '\treg\t\t[31:0]\tff_counter = 32\'d0;\n',
+     '\treg\t\t[31:0]\tff_counter = 32\'d0;\n'
      '\tlocalparam [31:0] c_count_start = HALF_CLK ? 32\'d1 : 32\'d0;\t// core patch\n'
      '\tlocalparam [31:0] c_count_step  = HALF_CLK ? 32\'d2 : 32\'d1;\t// core patch\n', 1),
     ('timer/msx_timer_core.v', 'ff_counter\t<= 32\'d0;', 'ff_counter\t<= c_count_start;', 3),

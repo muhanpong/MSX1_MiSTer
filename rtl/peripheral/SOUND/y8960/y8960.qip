@@ -16,4 +16,5 @@ set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) upstrea
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) upstream/ssg/ssg_core.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) upstream/timer/msx_timer.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) upstream/timer/msx_timer_core.v ]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) upstream/tr_pcm/tr_pcm.v ]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) upstream/y8960_address_decode/y8960_address_decode.v ]

@@ -74,7 +74,7 @@ module tb;
    int   g194 = 0;
    initial v99_scanline = 2'd0;              // msx input (OSD scanlines); video is not checked here
    initial v99_cmd_v9938 = 1'b0;             // msx input (OSD command speed): upstream waits
-   logic v99_geo_hmmv = 1'b0;                // msx input (OSD Geo3D fill): LINE, the default
+   initial v99_geo_hmmv = 1'b0;              // msx input (OSD Geo3D fill): LINE, the default (declared in msx_ports.svh)
    initial begin
       clk_sdram = 1'b0; clk_vdp = 1'b0; clk_geo = 1'b0; c21 = 1'b0;
       forever begin
@@ -1033,7 +1033,7 @@ module tb;
       reset = 1'b1; reset_ms = 1'b1; msx_pause = 1'b0;
       r800_fast = 1'b0; r800_vdpw = 3'd0; begin int v; if ($value$plusargs("vdpw=%d", v)) r800_vdpw = 3'(v); end   // +vdpw=N: OSD R800 VDP access wait entry
       r800_set_stb = 1'b0; r800_set = 1'b0;
-      turbor_en = 1'b1; probe_freeze = 1'b0; dma_active = 1'b0;
+      turbor_en = !$test$plusargs("noturbor"); probe_freeze = 1'b0; dma_active = 1'b0;
       ps2_key = 11'd0; joy0 = 16'd0; joy1 = 16'd0; joymega_en = 2'd0; joymega_six = 1'b1;
       cas_audio_in = 1'b0; rtc_time = 65'd0;
       ioctl_download = 1'b0; ioctl_index = 16'd0; ioctl_addr = 27'd0;
@@ -1499,6 +1499,7 @@ module tb;
    //  byte per OUT (2Fh); the list and its masks are below.  Negative control: the
    //  same ROM with another mapper.
    int   yp_n = 0, yp_bad = 0, yp_vol = 0; logic yp_done = 1'b0;
+   wire signed [15:0] yp_pcm = MSX.y8960_pcm;  wire yp_tr = MSX.turbor_en;
    logic yp_q2e = 1'b0, yp_q2f = 1'b0;
    wire  yp_w2e = ~MSX.iorq_n & ~MSX.wr_n & MSX.m1_n & (MSX.a[7:0] == 8'h2E);
    wire  yp_w2f = ~MSX.iorq_n & ~MSX.wr_n & MSX.m1_n & (MSX.a[7:0] == 8'h2F);
@@ -1506,7 +1507,7 @@ module tb;
    //  (hierarchical names cannot sit in an automatic initializer: wires)
    wire signed [9:0] yp_om = MSX.msx_slots.opll_mul_q, yp_sm = MSX.msx_slots.scc_mul_q;
    wire        [7:0] yp_pv = MSX.y8960_vol_ssg,        yp_cv = MSX.y8960_vol_opl2;
-   localparam int YP_N = 43;
+   localparam int YP_N = 53;
    logic [7:0] yp_want [YP_N] = '{
       8'h41, 8'h42, 8'h00, 8'h01, 8'h02,              // 1 slot memory
       8'h00, 8'hFF, 8'h87,                            // 2 enablers; C0h before the enabler
@@ -1517,7 +1518,9 @@ module tb;
       8'h12, 8'h34,                                   // 7 SCC wave RAM
       8'h00,                                          // 8 OPM status
       8'hFF, 8'h7F, 8'hFD, 8'hFF, 8'hFF, 8'hFD, 8'hFF, 8'hFF,      // 11 system controller: baseline, 7Fh, FDh, FFh, other device, FDh, off, off
-      8'h00, 8'h05, 8'h06};                           // 11 7FFFh, 7FFFh, C0h idle status
+      8'h00, 8'h05, 8'h06,                            // 11 7FFFh, 7FFFh, C0h idle status
+      8'h11, 8'hFF, 8'h06, 8'h5A, 8'hC6, 8'h06, 8'hFF, 8'h06,      // 12 OPL2_SEL: 7FFFh, C0h, C2h, R#09, timer 1, cleared, back
+      8'h00, 8'h03};                                  // 13 7FE1h
    logic [7:0] yp_mask [YP_N] = '{
       8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF,
       8'hFF, 8'hFF, 8'hFF,
@@ -1528,7 +1531,9 @@ module tb;
       8'hFF, 8'hFF,
       8'h03,
       8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF,
-      8'hFF, 8'hFF, 8'h07};
+      8'hFF, 8'hFF, 8'h07,
+      8'hFF, 8'hFF, 8'h07, 8'hFF, 8'hC7, 8'hC7, 8'hFF, 8'h07,
+      8'h1F, 8'h1F};
    always @(posedge clk21m) begin
       yp_q2e <= yp_w2e; yp_q2f <= yp_w2f;
       if (yp_w2f & ~yp_q2f) begin
@@ -1551,9 +1556,16 @@ module tb;
             if (!ok) yp_bad++;
             yp_vol++;
          end
+         //  the cartridge's PCM: 7FE0h, then I/O A4h (a turbo R keeps that for its own PCM)
+         if (yp_d == 8'd16 || yp_d == 8'd17) begin
+            automatic int w = (((yp_d == 8'd17 && !yp_tr) ? 'h20 : 'h47) - 127) * 64;
+            $display("yprobe: PCM %0d (want %0d) %s", yp_pcm, w, int'(yp_pcm) == w ? "ok" : "BAD");
+            if (int'(yp_pcm) != w) yp_bad++;
+            yp_vol++;
+         end
          if (yp_d == 8'h0F) begin
             yp_done = 1'b1;
-            $display("YPROBE RESULT %s (%0d bytes, %0d volume checks, %0d bad)", (yp_n == YP_N && yp_vol == 2 && yp_bad == 0) ? "PASS" : "FAIL", yp_n, yp_vol, yp_bad);
+            $display("YPROBE RESULT %s (%0d bytes, %0d volume checks, %0d bad)", (yp_n == YP_N && yp_vol == 4 && yp_bad == 0) ? "PASS" : "FAIL", yp_n, yp_vol, yp_bad);
             $finish;
          end
       end

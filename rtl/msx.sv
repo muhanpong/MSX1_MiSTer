@@ -246,6 +246,8 @@ module msx
 wire signed [15:0] y8960_l, y8960_r;
 wire               y8960_irq, y8960_dout_io, y8960_present, y8960_ssg_mio_wr, y8960_opl2_mio_wr;
 wire         [4:0] y8960_io_en;
+wire               y8960_opl2_sel;                 // 7FFFh bit 4: the OPL2 is at C2h/C3h
+wire signed [15:0] y8960_pcm;                      // the cartridge's turbo R PCM
 wire         [7:0] y8960_vol_ssg, y8960_vol_opl2;
 wire        [17:0] ay_vol   = ay_ch_mix * y8960_vol_ssg;          // x128 >> 7 is exact
 wire  [9:0] audioPSG = (psg_mute ? 10'd0 : ay_vol[16:7]) + {keybeep,5'b00000} + {(cas_audio_in & ~cas_motor),4'b0000};
@@ -293,8 +295,10 @@ wire       [15:0] tr_pcm_a;
 wire              kb_ctrl_stop;
 wire signed [7:0] tr_pcm_s = tr_pcm_dac ^ 8'h80;
 wire signed [17:0] tr_pcm18 = {{4{tr_pcm_s[7]}}, tr_pcm_s, 6'b000000};
-wire signed [17:0] mix_l = $signed({{2{mono_audio[15]}}, mono_audio}) + $signed({{2{ms_audio_l[15]}}, ms_audio_l}) + tr_pcm18 + $signed({{2{y8960_l[15]}}, y8960_l});
-wire signed [17:0] mix_r = $signed({{2{mono_audio[15]}}, mono_audio}) + $signed({{2{ms_audio_r[15]}}, ms_audio_r}) + tr_pcm18 + $signed({{2{y8960_r[15]}}, y8960_r});
+//  The Y8960's own PCM has the same scale (y8960_cart.sv).
+wire signed [17:0] pcm18 = tr_pcm18 + $signed({{2{y8960_pcm[15]}}, y8960_pcm});
+wire signed [17:0] mix_l = $signed({{2{mono_audio[15]}}, mono_audio}) + $signed({{2{ms_audio_l[15]}}, ms_audio_l}) + pcm18 + $signed({{2{y8960_l[15]}}, y8960_l});
+wire signed [17:0] mix_r = $signed({{2{mono_audio[15]}}, mono_audio}) + $signed({{2{ms_audio_r[15]}}, ms_audio_r}) + pcm18 + $signed({{2{y8960_r[15]}}, y8960_r});
 // Saturate 18-bit signed → 16-bit signed: clip only on real overflow
 wire signed [15:0] sat_l = (mix_l[17:15] == 3'b000 || mix_l[17:15] == 3'b111) ? mix_l[15:0] : (mix_l[17] ? 16'sh8000 : 16'sh7FFF);
 wire signed [15:0] sat_r = (mix_r[17:15] == 3'b000 || mix_r[17:15] == 3'b111) ? mix_r[15:0] : (mix_r[17] ? 16'sh8000 : 16'sh7FFF);
@@ -1054,10 +1058,13 @@ wire ms_fm_cs   = moonsound_en & ~iorq_n & m1_n &
 // stay undecoded.
 //  With a Y8960 Cartridge the MSX-AUDIO is the cartridge's OPL2 + ADPCM: C0h/C1h
 //  answer once the cartridge's enabler (7FFFh bit 0) is set, and 7FF2h/7FF3h in the
-//  cartridge's slot write the same two registers (ma_mio; a[0] = data).
+//  cartridge's slot write the same two registers (ma_mio; a[0] = data).  7FFFh bit 4
+//  (cartridge v0.9.20) moves the ports to C2h/C3h.
 wire ma_cs      = msxaudio_en & (~y8960_present | y8960_io_en[2]) & ~iorq_n & m1_n &
-                  (a[7:1] == 7'b1100_000);
+                  (a[7:1] == {6'b1100_00, y8960_present & y8960_opl2_sel});
 wire ma_mio     = msxaudio_en & y8960_opl2_mio_wr;
+//  the port the card sees: C0h/C1h, whichever pair or slot address was used
+wire [7:0] ms_port = (ma_mio | ma_cs) ? {7'b1100_000, a[0]} : a[7:0];
 wire ms_any_cs  = ms_wave_cs | ms_fm_cs | ma_cs;
 wire ms_st_cs   = (ms_fm_cs | ma_cs) & ~a[0];   // status read: served directly
 
@@ -1738,6 +1745,9 @@ msx_slots msx_slots
    .y8960_r(y8960_r),
    .y8960_irq(y8960_irq),
    .y8960_io_en(y8960_io_en),
+   .y8960_opl2_sel(y8960_opl2_sel),
+   .y8960_pcm_io(~turbor_en),
+   .y8960_pcm(y8960_pcm),
    .y8960_dout_io(y8960_dout_io),
    .y8960_present(y8960_present),
    .y8960_ssg_mio_wr(y8960_ssg_mio_wr),
@@ -1763,7 +1773,6 @@ turbor turbor
    .clk(clk21m),
    .reset(reset),
    .en(turbor_en),
-   .pcm_cart(y8960_present & ~turbor_en),     // the Y8960's PCM (upstream v0.9.19) on other machines
    .ce_3m58(ce_3m58_p),
    .a(a),
    .din(d_from_cpu),
@@ -1867,7 +1876,7 @@ always_ff @(posedge clk21m) begin
     end else begin
         if ((ms_any_cs | ma_mio) & ~wr_n & ms_wr_n_prev) begin
             // Falling edge of wr_n
-            ms_io_port_lat <= ma_mio ? {7'b1100_000, a[0]} : a[7:0];
+            ms_io_port_lat <= ms_port;
             ms_io_data_lat <= d_from_cpu;
             ms_req_toggle  <= ~ms_req_toggle;
             ms_io_pending  <= 1'b1;        // hold CPU until this write is accepted
@@ -1892,7 +1901,7 @@ always_ff @(posedge clk21m) begin
                 ms_strd_toggle <= ~ms_strd_toggle;   // notify: consume NEW2 one-shot
             end else begin
                 // Falling edge of rd_n — bridge read (wave ports + FM data port)
-                ms_io_port_lat <= a[7:0];
+                ms_io_port_lat <= ms_port;
                 ms_rd_toggle   <= ~ms_rd_toggle;
                 ms_io_pending  <= 1'b1;    // hold CPU until read data is ready
                 ms_wait_cnt    <= 12'd4000;

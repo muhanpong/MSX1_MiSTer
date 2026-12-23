@@ -18,12 +18,13 @@ module tb_y8960;
    wire [7:0] vol_ssg, vol_opll, vol_opl2, vol_scc;
    wire io_en_ssg, io_en_opll, io_en_opl2, io_en_opm, io_en_timer;
    wire signed [23:0] al, ar; wire av;
+   wire io_opl2_sel; logic pcm_io = 1; wire signed [15:0] pcm_out;
 
    y8960_cart #(.ENABLE_DIV(`TB_DIV)) dut (
       .clk, .reset, .cpu_addr(a), .cpu_din(d), .cpu_iorq(iorq), .cpu_mreq_cs(mreq), .cpu_rd(rd), .cpu_wr(wr),
       .dout, .dout_en, .irq, .mem_bank, .mem_cs, .mem_writable,
       .scc_req, .ssg_mio_wr, .opl2_mio_wr, .opll_mio_wr, .vol_ssg, .vol_opll, .vol_opl2, .vol_scc,
-      .io_en_ssg, .io_en_opll, .io_en_opl2, .io_en_opm, .io_en_timer,
+      .io_en_ssg, .io_en_opll, .io_en_opl2, .io_en_opm, .io_en_timer, .io_opl2_sel, .pcm_io, .pcm_out,
       .audio_l(al), .audio_r(ar), .audio_valid(av));
 
    // time unit of the stimulus: one chip clock (DIV clk cycles).  Bus cycles start
@@ -56,6 +57,13 @@ module tb_y8960;
    endtask
    task automatic iow(input [7:0] p, input [7:0] v); busw(1, {8'h00, p}, v); endtask
    task automatic regw(input [7:0] p, input [7:0] r, input [7:0] v); iow(p, r); ticks(12); iow(p + 8'd1, v); ticks(84); endtask
+
+   task automatic expect_pcm(input int want, input string what);
+      if (int'(pcm_out) != want) begin errors++; $display("FAIL %s: PCM %0d (want %0d)", what, pcm_out, want); end
+      else $display("ok   %s: PCM %0d", what, pcm_out);
+   endtask
+   //  up to just after a tick of the PCM's own 15.75 kHz counter (1364 clocks of 21.48 MHz)
+   task automatic pcm_tick(); do @(posedge clk); while (!(dut.u_tr_pcm.enable && dut.u_tr_pcm.w_counter_low_end)); ticks(1); endtask
 
    // per-enable record of the two chips the cartridge brings
    int fo; longint nrec = 0;
@@ -115,6 +123,59 @@ module tb_y8960;
       busw(0, 16'h7FFF, 8'h83);
       expect_rd(0, 16'h7FFF, 1, 8'hFF, 8'h83, "7FFFh = 83");
       if (!(io_en_ssg & io_en_opll & io_en_opl2 & io_en_timer) | io_en_opm) begin errors++; $display("FAIL io_en after 7FF6/7FFF"); end
+
+      // ---- 7FFFh bit 4, OPL2_SEL (cartridge v0.9.20); bits 6, 5 and 3 read 0 ----
+      if (io_opl2_sel) begin errors++; $display("FAIL OPL2_SEL set after 7FFFh = 83"); end
+      busw(0, 16'h7FFF, 8'h68); expect_rd(0, 16'h7FFF, 1, 8'hFF, 8'h00, "7FFFh <- 68h (v0.9.20 samples' check)");
+      busw(0, 16'h7FFF, 8'h6D); expect_rd(0, 16'h7FFF, 1, 8'hFF, 8'h05, "7FFFh <- 6Dh (v0.9.20 samples' check)");
+      busw(0, 16'h7FFF, 8'hFF); expect_rd(0, 16'h7FFF, 1, 8'hFF, 8'h97, "7FFFh <- FFh");
+      if (!io_opl2_sel) begin errors++; $display("FAIL OPL2_SEL not set by 7FFFh bit 4"); end
+      busw(0, 16'h7FFF, 8'h83);
+      if (io_opl2_sel) begin errors++; $display("FAIL OPL2_SEL not cleared"); end
+
+      // ---- turbo R PCM: 7FE0h/7FE1h (v0.9.20) and I/O A4h/A5h ----
+      begin
+         logic [7:0] v; bit e; int n, seen; longint t0, t1;
+         expect_pcm(0, "PCM after reset (muted)");
+         expect_rd(0, 16'h7FE1, 1, 8'h1F, 8'h00, "7FE1h after reset");
+         busw(0, 16'h7FE1, 8'h03); expect_rd(0, 16'h7FE1, 1, 8'h7F, 8'h03, "7FE1h reads back");
+         busw(0, 16'h7FE0, 8'h47); expect_pcm((8'h47 - 127) * 64, "single buffer: at once");
+         busw(0, 16'h7FE1, 8'h02); pcm_tick(); pcm_tick();
+         busw(0, 16'h7FE0, 8'hC7); expect_pcm((8'h47 - 127) * 64, "double buffer: before the tick");
+         pcm_tick();               expect_pcm((8'hC7 - 127) * 64, "double buffer: after the tick");
+         busw(0, 16'h7FFE, 8'd64); ticks(2); expect_pcm((8'hC7 - 127) * 32, "master volume 64");
+         busw(0, 16'h7FFE, 8'd128); ticks(2);
+         busw(0, 16'h7FE0, 8'hFF); pcm_tick(); expect_pcm(128 * 64, "FFh, the largest step");
+         busw(0, 16'h7FE0, 8'h00); pcm_tick(); expect_pcm(-127 * 64, "00h, the smallest");
+         //  7FE0h: a 2-bit counter that a write does not clear
+         seen = 0; t0 = 0; t1 = 0;
+         busr(0, 16'h7FE0, v, e); n = v;
+         for (int i = 0; i < 4; i++) begin
+            pcm_tick(); if (i == 0) t0 = tclk; if (i == 3) t1 = tclk;
+            busw(0, 16'h7FE0, 8'h80); busr(0, 16'h7FE0, v, e); n = (n + 1) & 3;
+            if (e && v == 8'(n)) seen++;
+         end
+         if (seen != 4) begin errors++; $display("FAIL 7FE0h counter: %0d of 4 steps", seen); end
+         else $display("ok   7FE0h counts, a write does not clear it");
+         if (t1 - t0 != 3 * 1364 * DIV / 6) begin errors++; $display("FAIL PCM tick: %0d clk for 3 (want %0d)", t1 - t0, 3 * 1364 * DIV / 6); end
+         else $display("ok   PCM tick = %0d clk", (t1 - t0) / 3);
+         //  I/O: writes only, and only when the machine has no turbo R PCM
+         busw(0, 16'h7FE1, 8'h03);
+         iow(8'hA4, 8'h20); expect_pcm((8'h20 - 127) * 64, "A4h, no turbo R in the machine");
+         expect_rd(1, 16'h00A5, 0, 0, 0, "A5h does not answer a read");
+         expect_rd(1, 16'h00A4, 0, 0, 0, "A4h does not answer a read");
+         pcm_io <= 0;
+         iow(8'hA4, 8'hE0); iow(8'hA5, 8'h00); expect_pcm((8'h20 - 127) * 64, "A4h/A5h on a turbo R: the machine's own PCM");
+         expect_rd(0, 16'h7FE1, 1, 8'h7F, 8'h03, "7FE1h unchanged by them");
+         busw(0, 16'h7FE0, 8'h90); expect_pcm((8'h90 - 127) * 64, "7FE0h still works on a turbo R");
+         pcm_io <= 1;
+         //  a RAM bank at 6000h in RAM mode hides the registers
+         busw(0, 16'h4FFB, 8'h01); busw(0, 16'h4FFD, 8'h12);
+         busw(0, 16'h7FE0, 8'h10); expect_pcm((8'h90 - 127) * 64, "7FE0h is RAM under a RAM bank");
+         expect_rd(0, 16'h7FE1, 0, 0, 0, "7FE1h does not answer under a RAM bank");
+         busw(0, 16'h4FFD, 8'h01); busw(0, 16'h4FFB, 8'h00);
+         busw(0, 16'h7FE1, 8'h00); expect_pcm(0, "muted again");
+      end
 
       // ---- SSG2 (A0h-A2h, registers 10h..) ----
       regw(8'hA0, 8'h10, 8'h55); regw(8'hA0, 8'h11, 8'h00); regw(8'hA0, 8'h18, 8'h0C); regw(8'hA0, 8'h17, 8'h3E);

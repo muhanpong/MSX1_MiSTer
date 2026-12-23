@@ -99,6 +99,9 @@ module msx_slots
    output signed     [15:0] y8960_r,
    output                   y8960_irq,
    output             [4:0] y8960_io_en,
+   output                   y8960_opl2_sel,     // its OPL2 answers at C2h/C3h instead of C0h/C1h
+   input                    y8960_pcm_io,       // its PCM takes A4h/A5h writes (no turbo R in the machine)
+   output signed     [15:0] y8960_pcm,          // its PCM, master volume included
    output                   y8960_dout_io,      // the cartridge answers the current I/O read
    output                   y8960_present,      // a Y8960 is in a slot
    output                   y8960_ssg_mio_wr,   // 7FF0h/7FF1h write: main PSG address / data
@@ -714,8 +717,11 @@ y8960_cart y8960
    .io_en_ssg(y8960_en_ssg),
    .io_en_opll(y8960_en_opll),
    .io_en_opl2(y8960_en_opl2),
+   .io_opl2_sel(y8960_opl2_sel),
    .io_en_opm(y8960_en_opm),
    .io_en_timer(y8960_en_timer),
+   .pcm_io(y8960_pcm_io),
+   .pcm_out(y8960_pcm),
    .audio_l(y8960_al),
    .audio_r(y8960_ar),
    .audio_valid()

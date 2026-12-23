@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""YPROBE for fullsys (tb_msx.sv -DYPROBE): replaces the BIOS at 0000h (GT pack).
+"""YPROBE for fullsys (tb_msx.sv -DYPROBE): replaces the BIOS at 0000h.
 The Y8960 Cartridge in slot 1 as the CPU sees it.  One result byte per OUT (2Fh);
 tb_msx.sv holds the expected list.
 
   mkyprobe.py            -> the probe (hex bytes, one per line)
   mkyprobe.py rom FILE   -> a 128 KB stand-in BIOS image: "AB" at 0, byte 10h of
                             every 8 KB bank = its bank number
+  RAMSUB=<n>                the subslot of slot 3 with the RAM: 0 (default, the turbo R
+                            packs), 2 for the C-BIOS packs
 
   phase 1  slot memory     4000h, 4001h ("AB"), 4010h (bank 0), 6010h (1), 8010h (2)
   phase 2  enablers        7FFFh reads 00; C0h (the forced MSX-AUDIO) does not answer
@@ -23,9 +25,15 @@ tb_msx.sv holds the expected list.
   phase 9  volumes         every multiplier of the machine's chips is x1
   phase 10 volumes         7FF7h-7FFAh, 7FFEh written: the multipliers follow
   phase 11 CANCAN detect   the system controller (40h-42h), 7FFFh, the OPL2 idle status
+  phase 12 OPL2_SEL        7FFFh bit 4 (v0.9.20): the MSX-AUDIO at C2h/C3h, not at C0h/C1h;
+                           a register written and read, timer 1; and back
+  phase 13 PCM             7FE0h/7FE1h (v0.9.20): the control register reads back; the
+                           level of a sample written there (phase 16) and to I/O A4h
+                           (phase 17: taken only on a machine without turbo R)
   phase 0Fh done
 """
-import sys
+import os, sys
+RAMSUB = int(os.environ.get('RAMSUB', '0'))
 if len(sys.argv) > 2 and sys.argv[1] == 'fw':
     #  a FW pack with one record, "Y8960_BIOS" (data ID 10, rtl/package.sv ROM_Y8960):
     #  the 16-byte header of tools/CreateMSXpack/createMSXpack.py create_FW_block, then the image
@@ -75,7 +83,7 @@ b(0xF3)
 out(0xAB, 0x82)                                          # PPI mode word, as the BIOS
 out(0xE4, 0x06); out(0xE5, 0x60)                         # turbo R: Z80
 out(0xA8, 0xF0)                                          # pages 2,3 -> slot 3
-b(0xAF, 0x32, 0xFF, 0xFF)                                # subslot 0 (RAM)
+b(0x3E, RAMSUB * 0x50, 0x32, 0xFF, 0xFF)                 # pages 2,3: the RAM's subslot
 b(0x31, 0x00, 0xF0)                                      # ld sp,F000h
 b(0xED, 0x56)                                            # im 1
 out(0xA8, 0xD4)                                          # page 3 RAM, pages 1,2 -> slot 1, page 0 BIOS
@@ -149,7 +157,8 @@ poke(0x7FF7, 0x80); poke(0x7FF8, 0x80); poke(0x7FF9, 0x80); poke(0x7FFA, 0x80); 
 #  phase 11: CANCAN's detection (hra1129 Y8960_Samples: sc_detect, try_slot), byte for byte
 #  in the same order.  The system controller at 40h-42h: 40h <- 80h reads 7Fh, 41h <- 02h
 #  reads FDh, 42h answers FFh (no Config ROM function here), another device ID or the
-#  enabler off stops the answers; then 7FFFh <- 78h reads 00, <- 7Dh reads 05 and the
+#  enabler off stops the answers; then 7FFFh <- 68h reads 00, <- 6Dh reads 05 (78h and
+#  7Dh before cartridge v0.9.20, which took bit 4) and the
 #  OPL2 status at C0h shows the idle pattern 06 in bits 2-0.
 phase(11)
 rep_in(0x40)                                             # nothing selected: the baseline
@@ -160,9 +169,30 @@ out(0x41, 0x03); rep_in(0x41)                            # another device: no an
 out(0x41, 0x02); rep_in(0x41)                            # Y8960 again -> FDh
 out(0x40, 0x00); rep_in(0x40); rep_in(0x41)              # enabler off: no answers
 wr(0x04, 0x80)                                           # flags reset
-poke(0x7FFF, 0x78); rep_mem(0x7FFF)                      # bits 6-3 only: reads 00
-poke(0x7FFF, 0x7D); rep_mem(0x7FFF)                      # + OPL2, OPM: reads 05
+poke(0x7FFF, 0x68); rep_mem(0x7FFF)                      # bits 6, 5, 3 only: reads 00
+poke(0x7FFF, 0x6D); rep_mem(0x7FFF)                      # + OPL2, OPM: reads 05
 rep_in(0xC0)                                             # idle pattern 06 (bits 2-0)
+
+phase(12)
+def wr2(reg, val): out(0xC2, reg); out(0xC3, val)        # an OPL2 register through C2h/C3h
+poke(0x7FFF, 0x11); rep_mem(0x7FFF)                      # OPL2_SEL + OPL2: reads 11
+rep_in(0xC0)                                             # C0h does not answer: FFh
+rep_in(0xC2)                                             # C2h does: the idle pattern
+wr2(0x09, 0x5A); out(0xC2, 0x09); rep_in(0xC3)           # a register written and read back
+wr2(0x02, 0xFF); wr2(0x04, 0x09)                         # timer 1
+b(0x06, 0x00); lab('d2'); djnz('d2')
+rep_in(0xC2)                                             # its flags
+wr2(0x04, 0x08); wr2(0x04, 0x80); rep_in(0xC2)           # cleared
+poke(0x7FFF, 0x01); rep_in(0xC2); rep_in(0xC0)           # back: C2h silent, C0h answers
+
+phase(13)
+rep_mem(0x7FE1)                                          # after reset 00 (bits 4-0)
+poke(0x7FE1, 0x03); rep_mem(0x7FE1)                      # MUTE off, single buffer: reads 03
+poke(0x7FE0, 0x47)
+phase(16)                                                # tb_msx.sv: the level of 47h
+out(0xA4, 0x20)
+phase(17)                                                # 20h, or 47h still on a turbo R
+poke(0x7FE1, 0x00)
 phase(0x0F)
 lab('end'); b(0x18, 0xFE)
 for pos, n, k in fix:

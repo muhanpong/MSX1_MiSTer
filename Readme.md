@@ -19,6 +19,7 @@
   - 꽂혀 있는 동안 `Audio Card`는 OSD 설정과 상관없이 MSX-AUDIO로 동작한다(MoonSound는 못 씀)
   - 없는 것: 채널별 팬, OPLL 음색 뱅크, OPL2 파형 선택, 시스템 컨트롤러의 플래시 갱신 기능(소프트웨어가 카트리지를 찾는 검출 부분은 있음)
   - turbo R가 아닌 기계에서도 카트리지의 turbo R PCM(A4h/A5h, upstream v0.9.19)이 동작한다. 쓰기·재생만 되고 읽기는 응답하지 않으며, MUTE는 PCM만 끈다
+  - **다음 빌드부터(소스 반영, rbf 미빌드)** upstream v0.9.20: PCM을 `7FE0h`/`7FE1h`로 읽고 쓰기, OPL2+ADPCM 포트를 `7FFFh` bit 4로 C2h/C3h로 옮기기. BIOS v0.5.8의 `CALL PCM PLAY`(turbo R가 아닌 기계)에 필요하다. 2026-12-20 이전의 HRA! 샘플(CANCAN 등)은 이 판의 카트리지를 찾지 못하니 새 샘플을 쓴다
   - **스펙 테스터 롬** — `releases/Y8960_SPECTEST_20261207_71e30bb.rom`. BIOS 대신 OSD `Load Y8960 BIOS ROM(opt)`에 올리면 부팅 때 18개 항목(시스템 컨트롤러, 매퍼, RAM, SCC, OPL2·ADPCM, OPM, 타이머)을 PASS/FAIL로 보여 준다. BIOS 코드가 없는 새 코드라 자유롭게 배포 가능(0BSD). 소스는 `tools/y8960test/`
 - **OSD** — `VDP command speed`(V9968/V9938), `R800 VDP access wait`(기본 8.66µs, 98h–9Bh에만)
 - **upstream과 다른 점** — FH·인터럽트 규칙 등. 항목과 이유는 `rtl/video/v9968/ORIGIN.md`

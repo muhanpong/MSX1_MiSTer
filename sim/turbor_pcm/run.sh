@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-#  sim/turbor_pcm/run.sh -- the A4h/A5h PCM in its three configurations, each with an
+#  sim/turbor_pcm/run.sh -- the turbo R's A4h/A5h PCM, features on and off, each with an
 #  unbuffered and a buffered (A5h bit 0) write.  Two mutants must FAIL:
-#    mut   the cartridge mode ignored (pcm_cart unused)
-#    mutb  A5h bit 0 read as the turbo R's in the cartridge mode too (the file before
-#          2026-12-21: there 0 = double buffer, 1 = single buffer)
+#    mut   the PCM takes writes with the features off too
+#    mutb  A5h bit 0 the other way round (the Y8960 Cartridge's meaning)
+#  The cartridge's own PCM: sim/y8960/run.sh.
 set -u
 cd "$(dirname "$0")"; R=../..; . "$R/tools/env.sh"
 O=${OUT:-$SCRATCH/turbor_pcm.$$}; mkdir -p "$O"
@@ -14,8 +14,8 @@ mutant() {  # mutant <name> <sed script>
    build "$1" "$O/turbor_$1.sv"
 }
 build cur $R/rtl/peripheral/turbor/turbor.sv
-mutant mut 's/^wire pcm_on = en | pcm_cart;/wire pcm_on = en;/; s/^assign pcm_dac = (pcm_cart \& ~en \& ~pcm_st\[1\]) ? 8.h80 : dac_r;/assign pcm_dac = dac_r;/'
-mutant mutb 's/^wire        cart_pcm = pcm_cart \& ~en;/wire        cart_pcm = 1'"'"'b0;/'
+mutant mut 's/^wire p_pcm  = io /wire p_pcm  = ~iorq_n \& m1_n /; s/if (wr & p_pcm/if (iowr_stb \& p_pcm/'
+mutant mutb 's/if (pcm_st\[0\]) pend/if (~pcm_st[0]) pend/; s/if (pcm_st\[0\] & ~din\[0\])/if (~pcm_st[0] \& din[0])/'
 c=$("$O/cur/tb" | tee "$O/cur.txt" | grep RESULT)
 m=$("$O/mut/tb" | tee "$O/mut.txt" | grep RESULT)
 b=$("$O/mutb/tb" | tee "$O/mutb.txt" | grep RESULT)

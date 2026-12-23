@@ -21,12 +21,18 @@ never merged back (about 700 commits apart); take single fixes by hand.
 
 - `Readme.md`, `docs/README_details.md` -- features, releases, known issues.
 - `rtl/video/v9968/ORIGIN.md` -- which upstream V9968 commit (now 48d867f, v0.99.16) and every local change, with the reason.
-- `rtl/peripheral/SOUND/y8960/upstream/UPSTREAM.md`, `rtl/peripheral/SOUND/y8960/y8960_cart.sv` (header) -- the Y8960 cartridge, imported at upstream a83d807.
+- `rtl/peripheral/SOUND/y8960/upstream/UPSTREAM.md`, `rtl/peripheral/SOUND/y8960/y8960_cart.sv` (header) -- the Y8960 cartridge, imported at upstream 2228ece (v0.9.21).
 - `tools/CreateMSXpack/PACKBUILDER.md` -- the pack builder page and its tests.
 - `tools/y8960test/README.md` -- the Y8960 spec test ROM.
 - `docs/handoff_*.md`, `docs/NEXT_PROMPT_*.md` -- older session handoffs (by date).
 
 ## Open work (in order)
+
+0. **Y8960 v0.9.20/21 done 2026-12-23 in the source, not in an rbf yet**: PCM at 7FE0h/7FE1h
+   (upstream's tr_pcm replaces the `pcm_cart` mode of turbor.sv), OPL2_SEL (7FFFh bit 4). Upstream
+   checked that day: Y8960 2228ece (v0.9.21), V9968 48d867f (v0.99.16, nothing new). openMSX
+   follows the Y8960 up to v0.9.19. The BIOS project's notes speak of a coming mute of the whole
+   cartridge by A5h bit 1, not in v0.9.21.
 
 1. **Done 2026-12-21, in rbf 20261221a (board check pending).** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
    (`rtl/peripheral/turbor/turbor.sv`, input `pcm_cart`) bit 0 must mean 0 = double buffer,
@@ -73,6 +79,7 @@ Facts worth knowing before touching the V9968:
 | RTL edits, Verilator benches and gates | verilator >= 5.020 (`--timing`), make, g++ | Every bench writes to `$OUT` (pass `OUT=/tmp/...`; the defaults point at `/data/_claude/tmp`) |
 | CPU benches (`rtl/cpu/cpuswap/sim/run.sh`) | + GHDL (4.x or 6), sjasmplus | `GHDL=`, `SJASMPLUS=` |
 | Pack builder page and its tests (`tools/CreateMSXpack/test_*.sh/js`) | node, `playwright-core`, a Chromium | `NODE_PATH=<dir with playwright-core>`, `CHROME=<chromium binary>`; stand-in ROMs, no ROM store needed |
+| Whole-machine benches (`sim/fullsys/yprobe/run.sh`) | + GHDL 6 for `sim/fullsys/prep.sh` | no BIOS needed: `python3 createMSXpack.py` in a copy of `tools/CreateMSXpack` makes the C-BIOS packs; `RAMSUB=2 .../yprobe/run.sh "MSX2 - C-BIOS.MSX"` |
 | `tools/y8960test`, `tools/vdptools` builds | sjasmplus, python3 | `SJASMPLUS=<path>` |
 | rbf builds (`tools/sdram128/compile.sh`) | Quartus 17.0.2 Lite in a Docker image | "rbf builds in the cloud" below |
 | Docs, Readme, release notes | | |
