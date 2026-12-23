@@ -79,7 +79,7 @@ Facts worth knowing before touching the V9968:
 | RTL edits, Verilator benches and gates | verilator >= 5.020 (`--timing`), make, g++ | Every bench writes to `$OUT` (pass `OUT=/tmp/...`; the defaults point at `/data/_claude/tmp`) |
 | CPU benches (`rtl/cpu/cpuswap/sim/run.sh`) | + GHDL (4.x or 6), sjasmplus | `GHDL=`, `SJASMPLUS=` |
 | Pack builder page and its tests (`tools/CreateMSXpack/test_*.sh/js`) | node, `playwright-core`, a Chromium | `NODE_PATH=<dir with playwright-core>`, `CHROME=<chromium binary>`; stand-in ROMs, no ROM store needed |
-| Whole-machine benches (`sim/fullsys/yprobe/run.sh`) | + GHDL 6 for `sim/fullsys/prep.sh` | no BIOS needed: `python3 createMSXpack.py` in a copy of `tools/CreateMSXpack` makes the C-BIOS packs; `RAMSUB=2 .../yprobe/run.sh "MSX2 - C-BIOS.MSX"` |
+| Whole-machine benches (`sim/fullsys/yprobe/run.sh`, `spectest.sh`: the Y8960 spec test ROM) | + GHDL 6 for `sim/fullsys/prep.sh` | no BIOS needed: `python3 createMSXpack.py` in a copy of `tools/CreateMSXpack` makes the C-BIOS packs; `RAMSUB=2 .../yprobe/run.sh "MSX2 - C-BIOS.MSX"` |
 | `tools/y8960test`, `tools/vdptools` builds | sjasmplus, python3 | `SJASMPLUS=<path>` |
 | rbf builds (`tools/sdram128/compile.sh`) | Quartus 17.0.2 Lite in a Docker image | "rbf builds in the cloud" below |
 | Docs, Readme, release notes | | |

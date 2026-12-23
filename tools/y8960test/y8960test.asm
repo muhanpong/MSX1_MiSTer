@@ -46,6 +46,7 @@ P2SLOT  equ 0C081h          ; page 2's slot before the tests
 SYSSAV  equ 0C082h          ; 40h as found (the switched I/O device selected)
 NFAIL   equ 0C083h
 TMPB    equ 0C084h          ; scratch
+FW20    equ 0C085h          ; 10h: 7FFFh bit 4 (OPL2_SEL) is there, cartridge v0.9.20 or later; else 0
 DETAIL  equ 0C090h          ; three bytes of detail for the failing line
 BUF     equ 0C100h          ; 256 bytes
 
@@ -129,6 +130,8 @@ init:
         call t_opm
         call t_opmmm
         call t_timer
+        call t_opl2sel
+        call t_pcm
 
         ; leave the cartridge as reset left it
         xor a
@@ -141,8 +144,7 @@ init:
         ld (9000h),a
         ld a,3
         ld (0B000h),a
-        ; summary
-        call crlf
+        ; summary (24 lines with the title: no empty line)
         ld a,(NFAIL)
         or a
         ld hl,s_allok
@@ -299,17 +301,27 @@ t_board:
         jp fail
 
 ; =========================================================================================
-; 2. I/O Enabler2 at 7FFFh: readable, bits 0, 1, 2, 7 only
+; 2. I/O Enabler2 at 7FFFh: readable, bits 0, 1, 2, 7, and from cartridge v0.9.20 bit 4
+;    (OPL2_SEL); the others read 0
 t_enabler:
         ld hl,n_enabler
         call begin
+        ld a,10h
+        ld (7FFFh),a
+        ld a,(7FFFh)
+        and 10h
+        ld (FW20),a             ; which of the two it is
         ld hl,tab_en
 .lp:    ld a,(hl)
         cp 0AAh                 ; end
         jr z,.ok
         ld (7FFFh),a
+        ld c,a
+        ld a,(FW20)
+        and c                   ; bit 4 as written, where there is one
         inc hl
-        ld b,(hl)
+        or (hl)
+        ld b,a
         inc hl
         ld a,(7FFFh)
         cp b
@@ -322,7 +334,8 @@ t_enabler:
 .ok:    xor a
         ld (7FFFh),a
         jp pass
-tab_en: db 00h,00h, 87h,87h, 78h,00h, 01h,01h, 7Dh,05h, 80h,80h, 0FFh,87h, 00h,00h, 0AAh
+tab_en: ; written, read (without bit 4)
+        db 00h,00h, 87h,87h, 78h,00h, 01h,01h, 7Dh,05h, 80h,80h, 0FFh,87h, 00h,00h, 0AAh
 
 ; =========================================================================================
 ; 3. Mapper: ROM banks 0-15 through region 4 (bank register 9000h)
@@ -948,6 +961,107 @@ t_pcmbsy:
         jp fail
 
 ; =========================================================================================
+; 19. 7FFFh bit 4, OPL2_SEL (cartridge v0.9.20): the OPL2 at C2h/C3h, C0h closed
+t_opl2sel:
+        ld hl,n_opl2sel
+        call begin
+        ld a,(FW20)
+        or a
+        jp z,na
+        ld a,11h
+        ld (7FFFh),a
+        in a,(0C0h)
+        ld bc,0FFC0h
+        cp 0FFh
+        jr nz,.bad
+        in a,(0C2h)
+        and 07h
+        ld bc,06C2h
+        cp 06h
+        jr nz,.bad
+        ; timer 1 through C2h/C3h
+        ld de,0480h
+        call oplw2
+        ld de,02FFh
+        call oplw2
+        ld de,0439h             ; start timer 1, everything else masked
+        call oplw2
+        ld b,0
+.w:     djnz .w
+        in a,(0C2h)
+        and 0C0h
+        ld bc,0C002h
+        cp 0C0h
+        jr nz,.bad
+        call opl2q
+        xor a
+        ld (7FFFh),a
+        jp pass
+.bad:   call setdet
+        call opl2q
+        xor a
+        ld (7FFFh),a
+        jp fail
+opl2q:  ld de,0478h             ; stop, mask all
+        call oplw2
+        ld de,0480h
+oplw2:  ; register D <- E through C2h / C3h
+        ld a,d
+        out (0C2h),a
+        call dly
+        ld a,e
+        out (0C3h),a
+        jp dly
+
+; =========================================================================================
+; 20. The turbo R PCM's registers at 7FE0h/7FE1h (cartridge v0.9.20): the control register
+;     reads back, the 2-bit counter runs.  Nothing is heard: the level stays the reset one.
+t_pcm:
+        ld hl,n_pcm
+        call begin
+        ld a,(FW20)
+        or a
+        jp z,na
+        ld a,03h
+        ld (7FE1h),a
+        ld a,(7FE1h)
+        and 1Fh
+        ld bc,0301h
+        cp 03h
+        jr nz,.bad
+        ld a,12h
+        ld (7FE1h),a
+        ld a,(7FE1h)
+        and 1Fh
+        ld bc,1202h
+        cp 12h
+        jr nz,.bad
+        ld a,(7FE0h)
+        ld bc,0003h
+        ld e,a
+        and 0FCh
+        ld a,e
+        jr nz,.bad
+        ld hl,0800h             ; a step every 63.5 us
+.cnt:   ld a,(7FE0h)
+        cp e
+        jr nz,.ok
+        dec hl
+        ld a,h
+        or l
+        jr nz,.cnt
+        ld a,e
+        ld bc,0004h
+        jr .bad
+.ok:    xor a
+        ld (7FE1h),a
+        jp pass
+.bad:   call setdet
+        xor a
+        ld (7FE1h),a
+        jp fail
+
+; =========================================================================================
 ; OPM (YM2151): 7Eh address, 7Fh data / status (enabler bit 2); 7FFBh / 7FFCh in memory
 opmbusy:
         push hl
@@ -1161,7 +1275,7 @@ puthex: push af
         add a,7
 .p:     jp putc
 
-s_title: db "Y8960 Cartridge spec test 1.0 (0BSD)",13,10,0
+s_title: db "Y8960 Cartridge spec test 1.1 (0BSD)",13,10,0
 s_slot:  db "cartridge slot: ",0
 s_pass:  db "PASS",13,10,0
 s_na:    db "n/a",13,10,0
@@ -1189,6 +1303,8 @@ n_pcmbsy:  db "PCM_BSY Y8960 rule",0
 n_opm:     db "OPM timer A (7Eh/7Fh)",0
 n_opmmm:   db "OPM timer A (7FFBh/Ch)",0
 n_timer:   db "MSX-TIMER counter 0",0
+n_opl2sel: db "OPL2 at C2h/C3h (0.9.20)",0
+n_pcm:     db "PCM 7FE0h/7FE1h (0.9.20)",0
 
 codeend:
         ASSERT codeend <= 4000h+TAGOFS

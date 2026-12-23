@@ -24,7 +24,7 @@ then "Press a key to continue booting".  The results also stay in RAM at C000h:
 |---|---|---|
 | 1 | SysCtl 40h id 80h | switched I/O: 40h <- 80h reads 7Fh; 81h does not |
 | 2 | SysCtl 41h/42h board 02h | 41h FFh before selection, <- 02h reads FDh, 42h FFh, <- 03h deselects |
-| 3 | 7FFFh I/O enabler 2 | readable, bits 0/1/2/7 only (78h -> 00h, 7Dh -> 05h, FFh -> 87h) |
+| 3 | 7FFFh I/O enabler 2 | readable, bits 0/1/2/7 only (78h -> 00h, 7Dh -> 05h, FFh -> 87h); from cartridge v0.9.20 also bit 4 (78h -> 10h, ...): the test finds out which and checks that |
 | 4 | ROM banks 0-15 | region 8000h, bank register 9000h, each bank's tag |
 | 5 | bank number 6 bits | 32-47, 64+n, C5h show bank n |
 | 6 | regions 6000h/A000h | 7000h / B000h switch their own region only |
@@ -40,6 +40,8 @@ then "Press a key to continue booting".  The results also stay in RAM at C000h:
 | 16 | OPM timer A (7Eh/7Fh) | timer A flag, reset by reg 14h |
 | 17 | OPM timer A (7FFBh/Ch) | the same through memory |
 | 18 | MSX-TIMER counter 0 | B0h-B3h: registers read back, flag at terminal count 10, count stays 10, B2h clears |
+| 19 | OPL2 at C2h/C3h (0.9.20) | 7FFFh bit 4: status and timer 1 at C2h/C3h, C0h closed; n/a without bit 4 |
+| 20 | PCM 7FE0h/7FE1h (0.9.20) | the control register reads back, the 2-bit counter runs; n/a without 7FFFh bit 4 |
 
 Not tested: OPLL, SSG and the mixer registers are write-only.
 
@@ -48,6 +50,14 @@ Not tested: OPLL, SSG and the mixer registers are write-only.
 openMSX 22.0-244, Panasonic FS-A1GT: 18 / 18 PASS.  Negative controls, the same image as
 `-romtype KonamiSCC`: 12 FAIL (only the bank, SCC and closed-port tests pass), as `ASCII8`:
 16 FAIL.
+
+Version 1.1 (2026-12-23, tests 3, 19, 20) in full-machine simulation, on a stand-in BIOS
+(`sim/fullsys/yprobe/spectest.sh`), C-BIOS MSX2 pack, no turbo R: 19 of 20 PASS, 15 (PCM_BSY)
+among them; 14 FAILs 00A510 because that pack has no MOONSOUND record, so the ADPCM RAM is 32 KB
+(the core before this gives the same).  Tests 3, 19 and 20 alone: the core before
+v0.9.20 PASS, n/a, n/a; with the C2h/C3h accesses not mapped to the card's ports, 19 FAILs.
+Not run yet on the board or on openMSX, which has cartridge v0.9.19 (seen 2026-12-23): 19 and
+20 should be n/a there.
 
 Test 15 and openMSX (2026-12-21): 22.0-244 is between openMSX 913003062 (22.0-219, PCM_BSY
 takes RESET first on a Y8960) and 749125099 (22.0-253, START as written again, as the cartridge
