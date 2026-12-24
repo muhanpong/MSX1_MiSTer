@@ -8,7 +8,7 @@ cannot, and how to set the tools up. Reports to the user are in Korean; commits 
 
 | Branch | What | State (2026-12-21) |
 |---|---|---|
-| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261221a (c3ba45b, not board-tested). Latest GitHub release seen: `v9968-20261207a` (rbf b6886f8); `v9968-20261221a` is for the user to publish. Board-tested up to `v9968-20261124a` |
+| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261223a (76f0820, not board-tested). Latest GitHub release seen (2026-12-24): `v9968-20261207a` (rbf b6886f8); newer ones are for the user to publish. Board-tested up to `v9968-20261124a` |
 | `nextz80_v9990` | V9958 core + V9990 (GFX9000) | Release `nextz80_v9990-20261124a` (450201f), board-OK |
 | `nextz80` | V9958 known-good control. Frozen for VDP changes; VDP-independent features may be ported | 8 local commits (MSX-AUDIO add-on, JoyMega, 2026-11-10..13) are on `wip/nextz80-20261113`, not on `nextz80` |
 | others (`opl4_scratch`, `cpuswap*`, `rz80`, ...) | Older experiments of other sessions | Not part of this handoff |
@@ -28,7 +28,7 @@ never merged back (about 700 commits apart); take single fixes by hand.
 
 ## Open work (in order)
 
-0. **Y8960 v0.9.20/21 done 2026-12-23 in the source, not in an rbf yet**: PCM at 7FE0h/7FE1h
+0. **Y8960 v0.9.20/21 done 2026-12-23, in rbf 20261223a (board check pending)**: PCM at 7FE0h/7FE1h
    (upstream's tr_pcm replaces the `pcm_cart` mode of turbor.sv), OPL2_SEL (7FFFh bit 4). Upstream
    checked that day: Y8960 2228ece (v0.9.21), V9968 48d867f (v0.99.16, nothing new). openMSX
    follows the Y8960 up to v0.9.19. The BIOS project's notes speak of a coming mute of the whole
@@ -56,8 +56,9 @@ never merged back (about 700 commits apart); take single fixes by hand.
 5. Readme links: `MiSTer-devel/MSX1_MiSTer` -> `MiSTer-devel/MSX_MiSTer`.
 6. Decisions for the user: OPLL rhythm in opposite phase (Y8960 v0.9.18) -- only while a Y8960
    is in a slot (as openMSX does) or not at all; whether to rename the fork to `MSX`.
-7. Waiting for board results from the user: rbf 20261221a in general (a stable HDMI picture, the
-   Y8960 PCM on a non-turbo-R machine, spec test 15 now expected to PASS), Y8960 CANCAN detection
+7. Waiting for board results from the user: rbf 20261223a in general (a stable HDMI picture, the
+   Y8960 PCM on a non-turbo-R machine, `CALL PCM PLAY` with BIOS v0.5.8, spec test 1.1 from
+   `tools/y8960test/`: 15, 19 and 20 expected to PASS), Y8960 CANCAN detection
    with a rebuilt FW pack, the Y8960 spec test ROM, Stadium Hero V9968 self-check ROMs (border
    colour), the V9990 Reset & Detach boot failure (plain OSD reset / V9990 off), the
    synthesized Nextor MegaFlashROM image with a VHD.
@@ -177,7 +178,9 @@ TMPDIR=/tmp/qtmp Q=~/qshim REV=MSX1_V9968 ASM=1 SEED=42 tools/sdram128/compile.s
 - **A change anywhere can change how the SDRAM controller is synthesised.** 9f156fd (Y8960 PCM
   volume as a one-step multiply) left `sdram_tdm.sv` untouched, but the map report had it at 1036
   ALUTs instead of 1115, and 10 seeds out of 10 failed, 7 of them in clk_sdram. With the multiply
-  in two registered steps it is at 1105 and SEED 44 passes (+0.046 ns; 42 and 43 miss by 0.065).
+  in two registered steps (76f0820) it is at 1105 and SEED 44 passes: rbf 20261223a, +0.046 ns,
+  all four corners pass. The margin stays thin: 41, 42, 43, 47 and 48 fail (-0.064 to -0.490 ns),
+  mostly on the HDMI and V9968 clocks. The previous release's code passes at 42 and 43 of 41-44.
   So when seeds that used to pass fail by tenths of a ns: compare `|sdram_tdm:sdram|` in
   "Resource Utilization by Entity" of the two map reports (map alone, 9 minutes) and fit the
   previous release at the same seed before trying more seeds.
