@@ -31,8 +31,12 @@ never merged back (about 700 commits apart); take single fixes by hand.
 0. **Y8960 v0.9.20/21 done 2026-12-23, in rbf 20261223a (board check pending)**: PCM at 7FE0h/7FE1h
    (upstream's tr_pcm replaces the `pcm_cart` mode of turbor.sv), OPL2_SEL (7FFFh bit 4). Upstream
    checked that day: Y8960 2228ece (v0.9.21), V9968 48d867f (v0.99.16, nothing new). openMSX
-   follows the Y8960 up to v0.9.19. The BIOS project's notes speak of a coming mute of the whole
-   cartridge by A5h bit 1, not in v0.9.21.
+   follows the Y8960 up to v0.9.19.
+   **Upstream moved on 2026-12-24 (1a6e9f9), not taken here, the user's decision:** (a) A5h/7FE1h
+   bit 1 = 0 mutes the whole cartridge, and it is 0 after a reset (BIOS v0.5.8's notes say its
+   INIT unmutes it); (b) A5h bit 0 is 0 = output at once, 1 = hold to the next 15.7 kHz step,
+   the reverse of v0.9.21 and of item 1; (c) a write to A4h restarts the counter. With (a),
+   software that does not set bit 1 goes silent when no BIOS is loaded.
 
 1. **Done 2026-12-21, in rbf 20261221a (board check pending).** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
    (`rtl/peripheral/turbor/turbor.sv`, input `pcm_cart`) bit 0 must mean 0 = double buffer,
@@ -56,10 +60,13 @@ never merged back (about 700 commits apart); take single fixes by hand.
 5. Readme links: `MiSTer-devel/MSX1_MiSTer` -> `MiSTer-devel/MSX_MiSTer`.
 6. Decisions for the user: OPLL rhythm in opposite phase (Y8960 v0.9.18) -- only while a Y8960
    is in a slot (as openMSX does) or not at all; whether to rename the fork to `MSX`.
-7. Board report from the user, 2026-12-24, rbf 20261223a: a title that takes the Y8960's chips when
-   the cartridge is there is silent with it in slot B; its MoonSound sound is fine without it.
-   Cause open, the user is changing the title. In full-machine simulation of this RTL the OPM,
-   OPL2 and ADPCM reach `audio_l`, the same as in c3ba45b, and stay silent until `7FFFh` is written.
+7. Report from the user, 2026-12-24: a title that takes the Y8960's OPM was silent with the
+   cartridge in slot B. The cause was in the title, not here: it looked for the cartridge by
+   `7FFFh` <- 78h reading 00h, which reads 10h since v0.9.20 (OPL2_SEL, bit 4), so it never set
+   the enabler, and MoonSound is off while a Y8960 is in a slot. With 68h / 00h instead (and
+   87h / 87h) the user reports that it sounds; on which rbf was not said. Same in full-machine
+   simulation, no BIOS in the slot: 40h device 80h reads 7Fh, 78h -> 10h, 68h -> 00h, 87h -> 87h,
+   OPM timer A at 800 = 4.004 ms, `audio_l` 7761 with the enabler at 04h and 0 with it at 00h.
    Still waiting for, on 20261223a: a stable HDMI picture over a longer time; `CALL PCM PLAY` with
    BIOS v0.5.8 on a machine that is not a turbo R; the spec test 1.1
    (`releases/Y8960_SPECTEST_20261223_3414776.rom`: 15, 19 and 20 expected to PASS); and, as their
