@@ -8,7 +8,7 @@ cannot, and how to set the tools up. Reports to the user are in Korean; commits 
 
 | Branch | What | State (2026-12-21) |
 |---|---|---|
-| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261223a (76f0820; Y8960 titles board-OK 2026-12-24, the rest of item 7 below open). Latest GitHub release seen (2026-12-24): `v9968-20261207a` (rbf b6886f8); newer ones are for the user to publish. Board-tested up to `v9968-20261124a` |
+| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261223a (76f0820, not board-tested: item 7 below). Latest GitHub release seen (2026-12-24): `v9968-20261207a` (rbf b6886f8); newer ones are for the user to publish. Board-tested up to `v9968-20261124a` |
 | `nextz80_v9990` | V9958 core + V9990 (GFX9000) | Release `nextz80_v9990-20261124a` (450201f), board-OK |
 | `nextz80` | V9958 known-good control. Frozen for VDP changes; VDP-independent features may be ported | 8 local commits (MSX-AUDIO add-on, JoyMega, 2026-11-10..13) are on `wip/nextz80-20261113`, not on `nextz80` |
 | others (`opl4_scratch`, `cpuswap*`, `rz80`, ...) | Older experiments of other sessions | Not part of this handoff |
@@ -56,9 +56,12 @@ never merged back (about 700 commits apart); take single fixes by hand.
 5. Readme links: `MiSTer-devel/MSX1_MiSTer` -> `MiSTer-devel/MSX_MiSTer`.
 6. Decisions for the user: OPLL rhythm in opposite phase (Y8960 v0.9.18) -- only while a Y8960
    is in a slot (as openMSX does) or not at all; whether to rename the fork to `MSX`.
-7. Board result from the user, 2026-12-24, rbf 20261223a: titles that use the Y8960 work (which
-   ones was not said). Still waiting for, on 20261223a: a stable HDMI picture over a longer time;
-   `CALL PCM PLAY` with BIOS v0.5.8 on a machine that is not a turbo R; the spec test 1.1
+7. Board report from the user, 2026-12-24, rbf 20261223a: a title that takes the Y8960's chips when
+   the cartridge is there is silent with it in slot B; its MoonSound sound is fine without it.
+   Cause open, the user is changing the title. In full-machine simulation of this RTL the OPM,
+   OPL2 and ADPCM reach `audio_l`, the same as in c3ba45b, and stay silent until `7FFFh` is written.
+   Still waiting for, on 20261223a: a stable HDMI picture over a longer time; `CALL PCM PLAY` with
+   BIOS v0.5.8 on a machine that is not a turbo R; the spec test 1.1
    (`releases/Y8960_SPECTEST_20261223_3414776.rom`: 15, 19 and 20 expected to PASS); and, as their
    code changed too, the turbo R's own PCM, MSX-AUDIO and MoonSound titles without the Y8960.
    Older: Stadium Hero V9968 self-check ROMs (border colour), the V9990 Reset & Detach boot

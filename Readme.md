@@ -14,7 +14,7 @@
 - **주의** — v0.99.14부터 R#26/R#27은 쓰는 즉시 반영된다(줄 단위 래치 없음)
 - **Geo3D v2.0.0** — 포트 9Dh/9Fh. OSD `Geo3D fill`을 HMMV로 하면 SCREEN 8에서 약 2배 빠르다. 데모 롬은 매퍼를 `ASCII16X`로 고른다
 - **VDP 체크 툴 롬** — `releases/V9968_VDPTOOLS_20261124_688ab71.rom`. HRA!의 시험 프로그램 8종(MIT, © 2026 HRA!)을 메뉴에서 실행. A/Space 실행, B/ESC 복귀, 매퍼 auto. 소스는 `tools/vdptools/`
-- **Y8960 카트리지** — hra1129의 [복합 음원 카트리지](https://github.com/hra1129/Y8960_Cartridge). `SLOT B`를 `Y8960`으로 고른다. BIOS `y8960bas.rom`은 **FW 팩에 넣어 두면 자동으로 올라간다**(팩 빌더가 `Y8960_BIOS`로 포함). OSD `Load Y8960 BIOS ROM(opt)`로 파일을 올리면 그것이 우선한다. **둘 다 없으면 슬롯이 비어 카트리지가 없는 것처럼 보인다**. BIOS는 [MSX Sound Suite Extension](https://github.com/madscient/MsxSoundSuiteExtension) 릴리스에 있으며 개인 사용만 허용돼 여기서 배포하지 않는다. 20261223a에서 Y8960용 타이틀이 정상 동작함을 실기로 확인
+- **Y8960 카트리지** — hra1129의 [복합 음원 카트리지](https://github.com/hra1129/Y8960_Cartridge). `SLOT B`를 `Y8960`으로 고른다. BIOS `y8960bas.rom`은 **FW 팩에 넣어 두면 자동으로 올라간다**(팩 빌더가 `Y8960_BIOS`로 포함). OSD `Load Y8960 BIOS ROM(opt)`로 파일을 올리면 그것이 우선한다. **둘 다 없으면 슬롯이 비어 카트리지가 없는 것처럼 보인다**. BIOS는 [MSX Sound Suite Extension](https://github.com/madscient/MsxSoundSuiteExtension) 릴리스에 있으며 개인 사용만 허용돼 여기서 배포하지 않는다. 실기 미확인
   - 카트리지의 SSG2·OPM·타이머·매퍼를 더하고, SSG1·OPLL·OPL2+ADPCM·SCC는 코어에 있는 PSG·OPLL·MSX-AUDIO·SCC가 맡는다
   - 꽂혀 있는 동안 `Audio Card`는 OSD 설정과 상관없이 MSX-AUDIO로 동작한다(MoonSound는 못 씀)
   - 없는 것: 채널별 팬, OPLL 음색 뱅크, OPL2 파형 선택, 시스템 컨트롤러의 플래시 갱신 기능(소프트웨어가 카트리지를 찾는 검출 부분은 있음)
@@ -28,7 +28,7 @@
 
 | rbf | 내용 | 상태 |
 |---|---|---|
-| **20261223a** `76f0820` | Y8960 v0.9.20: PCM `7FE0h`/`7FE1h`, OPL2+ADPCM 포트 C2h/C3h 선택. 마스터 볼륨이 PCM에도 적용 | Y8960 타이틀 실기 확인 (`CALL PCM PLAY`, 스펙 테스터는 미확인) |
+| **20261223a** `76f0820` | Y8960 v0.9.20: PCM `7FE0h`/`7FE1h`, OPL2+ADPCM 포트 C2h/C3h 선택. 마스터 볼륨이 PCM에도 적용 | 실기 미확인 |
 | 20261221a `c3ba45b` | Y8960 수정: PCM 버퍼 비트(A5h bit 0), ADPCM PCM_BSY 규칙 | 실기 미확인 |
 | 20261207a `b6886f8` | V9968 v0.99.16, Y8960 검출(I/O 40h–42h)·FW 팩 BIOS·non-turbo-R PCM | 실기 미확인 |
 | 20261124a `ec79e13` | V9968 v0.99.14, VRAM 4MB, Y8960 카트리지 | 128MB 실기 확인 (Y8960 미확인) |
