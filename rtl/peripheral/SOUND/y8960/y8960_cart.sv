@@ -14,8 +14,16 @@
 //   OPM              upstream IKAOPM + its wrapper
 //   timer, enablers  upstream
 //   turbo R PCM      upstream tr_pcm: 7FE0h/7FE1h read and write (v0.9.20), I/O A4h/A5h
-//                    write only.  On a turbo R pack the I/O writes stay with the
-//                    machine's own PCM (pcm_io = 0; on the hardware both would sound)
+//                    write only.  On a turbo R pack the samples written to A4h stay
+//                    with the machine's own PCM (pcm_io = 0; on the hardware both would
+//                    sound); A5h reaches both, for the mute below
+//   mute             (upstream 1a6e9f9) A5h/7FE1h bit 1 = 0 silences the whole
+//                    cartridge: SSG2, the OPM and the PCM here, the machine's chips that
+//                    play its other parts in msx_slots.sv (`muted`).  Unlike upstream not
+//                    before the register has been written once (`mute_armed`): there it
+//                    is silent from the reset on, and the BIOS up to v0.5.7 and the
+//                    software before 2026-12-24 never write it on a machine that is not
+//                    a turbo R.  turbor.sv treats the machine's own mute the same way
 //   1-bit sound      (upstream v0.9.19) the machine's PPI click already sounds
 //
 // What the reused chips do not have is given up: the per-channel pan registers, the
@@ -71,8 +79,9 @@ module y8960_cart
    output               io_en_opm,     // 7Eh-7Fh
    output               io_en_timer,   // B0h-B3h
    // ---- turbo R PCM ----
-   input                pcm_io,        // it takes I/O writes to A4h/A5h (no turbo R in the machine)
+   input                pcm_io,        // it takes I/O writes to A4h (no turbo R in the machine)
    output logic signed [15:0] pcm_out, // master volume included, 64 per step
+   output               muted,         // A5h/7FE1h written with bit 1 = 0: the whole cartridge is silent
    // ---- audio ----
    output signed [23:0] audio_l,
    output signed [23:0] audio_r,
@@ -365,13 +374,20 @@ assign io_opl2_sel = opl2_sel;
 logic pcm_half;
 always_ff @(posedge clk) if (reset) pcm_half <= 1'b0; else pcm_half <= ~pcm_half;
 wire signed [7:0] pcm_s;
+wire              pcm_mute_off;
 tr_pcm #(.BUILTIN(0)) u_tr_pcm (
    .clk(clk), .reset_n(reset_n), .enable((ENABLE_DIV == 6) | pcm_half),
-   .bus_cs(bus_pcm_cs & (~bus_io | pcm_io)), .bus_io(bus_io), .bus_address(bus_address[0]), .bus_write(bus_write),
+   .bus_cs(bus_pcm_cs & (~bus_io | pcm_io | bus_address[0])), .bus_io(bus_io), .bus_address(bus_address[0]), .bus_write(bus_write),
    .bus_valid(bus_valid), .bus_ready(bus_pcm_ready), .bus_wdata(bus_wdata),
    .bus_rdata(bus_pcm_rdata), .bus_rdata_en(bus_pcm_rdata_en),
-   .sound_in(8'sd0), .sound_out(pcm_s)
+   .sound_in(8'sd0), .sound_out(pcm_s), .mute_off(pcm_mute_off)
 );
+logic mute_armed;
+always_ff @(posedge clk) begin
+   if (reset) mute_armed <= 1'b0;
+   else if (bus_pcm_cs & bus_valid & bus_write & bus_address[0]) mute_armed <= 1'b1;
+end
+assign muted = mute_armed & ~pcm_mute_off;
 //  Not through u_mixier: there it would be 6 dB below the level it has in this core since
 //  20261207a (64 per step, as the machine's turbo R PCM).  The master volume applies, as
 //  upstream.  pcm_s = 127 - value: negated, a rising value is a rising level as before.
@@ -419,7 +435,10 @@ ssg_core #(.builtin(1'b1), .core_number(1'b1), .read_others(1'b0)) u_ssg2 (
 );
 
 //  Upstream's mixer for the two chips that are here (SSG DC removal, SSG / OPM /
-//  master volume).
+//  master volume).  The mute comes after it, as upstream.
+wire signed [23:0] mix_l, mix_r;
+assign audio_l = muted ? 24'sd0 : mix_l;
+assign audio_r = muted ? 24'sd0 : mix_r;
 mixier u_mixier (
    .clk(clk), .reset_n(reset_n),
    .ssg_l({1'b0, ssg2_l}), .ssg_r({1'b0, ssg2_r}), .opll_l(16'sd0), .opll_r(16'sd0), .opl2_l(16'sd0), .opl2_r(16'sd0),
@@ -427,7 +446,7 @@ mixier u_mixier (
    .ssg_volume(ssg_volume), .opll_volume(8'd0), .opl2_volume(8'd0),
    .scc_volume(8'd0), .opm_volume(opm_volume), .master_volume(master_volume),
    .pcm(8'sd0), .one_bit_sound(1'b0),
-   .audio_l_out(audio_l), .audio_r_out(audio_r), .audio_valid(audio_valid)
+   .audio_l_out(mix_l), .audio_r_out(mix_r), .audio_valid(audio_valid)
 );
 
 //  Volumes for the machine's chips: chip volume x master volume, 128 = x1.  A value

@@ -258,16 +258,26 @@ and lets its own chips play the rest:
   function (I/O `43h`-`4Fh`, the cartridge's flash updater: `42h` never reports it). The OPLL
   voices are the YM2413's own; the cartridge's bank 0 is a re-creation that differs slightly
   in 13 of the 15 melodic voices
-- **turbo R PCM**: upstream's own module (`tr_pcm`, v0.9.21; up to 20261221a a mode of the
-  core's turbo R PCM). Memory mapped at `7FE0h` (write: sample, read: a 2-bit counter at
-  15.7 kHz that a write does not clear) and `7FE1h` (control, reads back; bit 7 = comparator),
-  visible like `7FF0h`-`7FFFh`: RAM mode off or a ROM bank at `6000h`. `CALL PCM PLAY` of the
-  cartridge BIOS v0.5.8 uses it on machines that are not a turbo R. I/O `A4h`/`A5h` write the
-  same registers and do not answer reads; on a turbo R pack they stay with the machine's own
-  PCM (on the hardware both sound). Control bit 1 = 0, the reset state, silences this PCM
-  alone; bit 0: 0 = double buffer (the D/A takes a sample on the next tick), 1 = single buffer,
-  the other way round from the turbo R's BUFF (the 20261207a rbf has the turbo R's meaning).
-  The cartridge's 1-bit sound port is the machine's PPI click, already there. The longer pulse
+- **turbo R PCM**: upstream's own module (`tr_pcm`, of 2026-12-24, 1a6e9f9; v0.9.21 in the
+  20261223a rbf; up to 20261221a a mode of the core's turbo R PCM). Memory mapped at `7FE0h`
+  (write: sample, read: a 2-bit counter at 15.7 kHz, restarted by a write; not in 20261223a)
+  and `7FE1h` (control, reads back; bit 7 = comparator), visible like `7FF0h`-`7FFFh`: RAM
+  mode off or a ROM bank at `6000h`. `CALL PCM PLAY` of the cartridge BIOS v0.5.8 uses it on
+  machines that are not a turbo R. I/O `A4h`/`A5h` write the same registers and do not answer
+  reads; on a turbo R pack the samples (`A4h`) stay with the machine's own PCM (on the
+  hardware both sound), while `A5h` reaches both. Control bit 0: 0 = the D/A takes a sample at
+  once, 1 = on the next tick, as the turbo R's BUFF (the 20261221a and 20261223a rbfs have the
+  reverse, as the cartridge had up to v0.9.21)
+- **Mute** (not in the 20261223a rbf, where it silences the PCM alone): control bit 1 = 0
+  silences the whole cartridge -- PCM, SSG2, OPM, the Audio Card (OPL2 + ADPCM), the SCC of the
+  Y8960's slot, and the OPLL if no other OPLL is in the machine. The machine's PSG, its own
+  MSX-MUSIC, an FM-PAC and an SCC in the other slot keep sounding. **Not as on the hardware:** a
+  cartridge from 2026-12-24 is silent from the reset until bit 1 is set, here the bit counts
+  only once `7FE1h` or `A5h` has been written. The BIOS up to v0.5.7, the newest published on
+  that day, and older Y8960 software never set it, so on a machine that is not a turbo R they
+  would be silent (a turbo R's own BIOS writes `A5h` = 03h). Software for the hardware has to
+  write `7FE1h` = 02h itself: leaving it out is not heard on this core
+- **1-bit sound**: the cartridge's port is the machine's PPI click, already there. The longer pulse
   of v0.9.21 is not taken: it is for the cartridge's I2S output, which looks at the level every
   10.6 us, while MiSTer's audio filter runs at about 7 MHz (`sim/y8960/run.sh`)
 - **PCM_BSY** (status bit 0): with a Y8960 in a slot R#07 RESET applies first, so `A1h` / `81h`

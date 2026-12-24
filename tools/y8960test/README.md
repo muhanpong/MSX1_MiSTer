@@ -56,6 +56,8 @@ Version 1.1 (2026-12-23, tests 3, 19, 20) in full-machine simulation, on a stand
 among them; 14 FAILs 00A510 because that pack has no MOONSOUND record, so the ADPCM RAM is 32 KB
 (the core before this gives the same).  Tests 3, 19 and 20 alone: the core before
 v0.9.20 PASS, n/a, n/a; with the C2h/C3h accesses not mapped to the card's ports, 19 FAILs.
+Version 1.2 (2026-12-24): test 20 leaves 7FE1h at 02h instead of 00h, which since upstream
+1a6e9f9 would mute the whole cartridge after the tests.  Nothing else changed.
 Not run yet on the board or on openMSX, which has cartridge v0.9.19 (seen 2026-12-23): 19 and
 20 should be n/a there.
 

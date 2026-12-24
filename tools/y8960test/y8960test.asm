@@ -1053,11 +1053,11 @@ t_pcm:
         ld a,e
         ld bc,0004h
         jr .bad
-.ok:    xor a
+.ok:    ld a,02h                ; bit 1 = 0 would leave the whole cartridge silent (upstream 1a6e9f9)
         ld (7FE1h),a
         jp pass
 .bad:   call setdet
-        xor a
+        ld a,02h
         ld (7FE1h),a
         jp fail
 
@@ -1275,7 +1275,7 @@ puthex: push af
         add a,7
 .p:     jp putc
 
-s_title: db "Y8960 Cartridge spec test 1.1 (0BSD)",13,10,0
+s_title: db "Y8960 Cartridge spec test 1.2 (0BSD)",13,10,0
 s_slot:  db "cartridge slot: ",0
 s_pass:  db "PASS",13,10,0
 s_na:    db "n/a",13,10,0

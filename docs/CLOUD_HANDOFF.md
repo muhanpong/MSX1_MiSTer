@@ -21,7 +21,7 @@ never merged back (about 700 commits apart); take single fixes by hand.
 
 - `Readme.md`, `docs/README_details.md` -- features, releases, known issues.
 - `rtl/video/v9968/ORIGIN.md` -- which upstream V9968 commit (now 48d867f, v0.99.16) and every local change, with the reason.
-- `rtl/peripheral/SOUND/y8960/upstream/UPSTREAM.md`, `rtl/peripheral/SOUND/y8960/y8960_cart.sv` (header) -- the Y8960 cartridge, imported at upstream 2228ece (v0.9.21).
+- `rtl/peripheral/SOUND/y8960/upstream/UPSTREAM.md`, `rtl/peripheral/SOUND/y8960/y8960_cart.sv` (header) -- the Y8960 cartridge, imported at upstream 1a6e9f9 (2026-12-24, after v0.9.21).
 - `tools/CreateMSXpack/PACKBUILDER.md` -- the pack builder page and its tests.
 - `tools/y8960test/README.md` -- the Y8960 spec test ROM.
 - `docs/handoff_*.md`, `docs/NEXT_PROMPT_*.md` -- older session handoffs (by date).
@@ -32,13 +32,17 @@ never merged back (about 700 commits apart); take single fixes by hand.
    (upstream's tr_pcm replaces the `pcm_cart` mode of turbor.sv), OPL2_SEL (7FFFh bit 4). Upstream
    checked that day: Y8960 2228ece (v0.9.21), V9968 48d867f (v0.99.16, nothing new). openMSX
    follows the Y8960 up to v0.9.19.
-   **Upstream moved on 2026-12-24 (1a6e9f9), not taken here, the user's decision:** (a) A5h/7FE1h
-   bit 1 = 0 mutes the whole cartridge, and it is 0 after a reset (BIOS v0.5.8's notes say its
-   INIT unmutes it); (b) A5h bit 0 is 0 = output at once, 1 = hold to the next 15.7 kHz step,
-   the reverse of v0.9.21 and of item 1; (c) a write to A4h restarts the counter. With (a),
-   software that does not set bit 1 goes silent when no BIOS is loaded.
+   **Upstream 1a6e9f9 (2026-12-24) taken the same day (board check pending):** A5h/7FE1h bit 0 is
+   0 = output at once, 1 = hold to the next 15.7 kHz step (the reverse of v0.9.21 and of item 1),
+   a write to A4h/7FE0h restarts the counter, and bit 1 = 0 mutes the whole cartridge. The mute
+   is by the user's choice not upstream's: there it holds from the reset on, here only once
+   A5h/7FE1h has been written (`mute_armed`, y8960_cart.sv), because the published BIOS (v0.5.7;
+   v0.5.8 is a tag without a download) never writes it. On a turbo R the I/O write to A5h now
+   reaches the cartridge too, A4h still does not. The machine's chips that play the cartridge's
+   parts are muted in msx_slots.sv: the card, the SCC of its slot, the OPLL if it is the only one.
+   When BIOS v0.5.8 is out, ask the user whether the mute should hold from the reset on.
 
-1. **Done 2026-12-21, in rbf 20261221a (board check pending).** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
+1. **Done 2026-12-21, in rbf 20261221a; reversed again by upstream 1a6e9f9, see item 0.** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
    (`rtl/peripheral/turbor/turbor.sv`, input `pcm_cart`) bit 0 must mean 0 = double buffer,
    1 = single buffer, the other way round from the turbo R. Sources: upstream Y8960
    `src/tr_pcm/tr_pcm.v` (`ff_adda`), openMSX `src/memory/Y8960Cartridge.cc` (`Pcm::update`).

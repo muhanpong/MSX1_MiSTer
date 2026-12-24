@@ -18,7 +18,8 @@
   - 카트리지의 SSG2·OPM·타이머·매퍼를 더하고, SSG1·OPLL·OPL2+ADPCM·SCC는 코어에 있는 PSG·OPLL·MSX-AUDIO·SCC가 맡는다
   - 꽂혀 있는 동안 `Audio Card`는 OSD 설정과 상관없이 MSX-AUDIO로 동작한다(MoonSound는 못 씀)
   - 없는 것: 채널별 팬, OPLL 음색 뱅크, OPL2 파형 선택, 시스템 컨트롤러의 플래시 갱신 기능(소프트웨어가 카트리지를 찾는 검출 부분은 있음)
-  - turbo R가 아닌 기계에서도 카트리지의 turbo R PCM(A4h/A5h)이 동작한다. A4h/A5h는 쓰기만 되고 읽기는 응답하지 않으며, MUTE는 PCM만 끈다
+  - turbo R가 아닌 기계에서도 카트리지의 turbo R PCM(A4h/A5h)이 동작한다. A4h/A5h는 쓰기만 되고 읽기는 응답하지 않는다
+  - **다음 rbf부터**(20261223a에는 없음) upstream 2026-12-24판(`1a6e9f9`): `A5h`/`7FE1h`의 bit 0은 0 = 바로 출력, 1 = 다음 15.7kHz 틱까지 보류(전 판과 반대), `A4h`/`7FE0h`에 쓰면 카운터가 0부터 다시 센다. bit 1(MUTE)이 0이면 PCM만이 아니라 카트리지 소리 전체가 꺼진다. 단, 실물은 리셋 직후부터 무음이지만 이 코어는 **그 레지스터를 한 번 쓴 뒤부터** 적용한다. 본체 PSG, 본체나 다른 카트리지의 OPLL, 다른 슬롯의 SCC는 꺼지지 않는다. 실물용 타이틀은 `7FE1h`에 `02h`를 써야 소리가 난다
   - **20261223a부터** upstream v0.9.20: PCM을 `7FE0h`/`7FE1h`로 읽고 쓰기, OPL2+ADPCM 포트를 `7FFFh` bit 4로 C2h/C3h로 옮기기. BIOS v0.5.8의 `CALL PCM PLAY`(turbo R가 아닌 기계)에 필요하다. 2026-12-20 이전의 HRA! 샘플(CANCAN 등)은 20261223a부터 카트리지를 찾지 못하니(실제 카트리지 v0.9.20 이후와 같음) 새 샘플을 쓴다
   - **스펙 테스터 롬** — 20261223a부터는 `releases/Y8960_SPECTEST_20261223_3414776.rom`(1.1, 20개 항목). `releases/Y8960_SPECTEST_20261207_71e30bb.rom`(18개 항목)은 그 전 판용으로, 20261223a에서는 3번이 FAIL로 나오는 것이 정상이다. BIOS 대신 OSD `Load Y8960 BIOS ROM(opt)`에 올리면 부팅 때 항목별로(시스템 컨트롤러, 매퍼, RAM, SCC, OPL2·ADPCM, OPM, 타이머) PASS/FAIL을 보여 준다. BIOS 코드가 없는 새 코드라 자유롭게 배포 가능(0BSD). 소스는 `tools/y8960test/`
 - **OSD** — `VDP command speed`(V9968/V9938), `R800 VDP access wait`(기본 8.66µs, 98h–9Bh에만)

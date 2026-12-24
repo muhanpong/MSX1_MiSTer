@@ -100,13 +100,14 @@ module msx_slots
    output                   y8960_irq,
    output             [4:0] y8960_io_en,
    output                   y8960_opl2_sel,     // its OPL2 answers at C2h/C3h instead of C0h/C1h
-   input                    y8960_pcm_io,       // its PCM takes A4h/A5h writes (no turbo R in the machine)
+   input                    y8960_pcm_io,       // its PCM takes A4h writes (no turbo R in the machine)
    output signed     [15:0] y8960_pcm,          // its PCM, master volume included
    output                   y8960_dout_io,      // the cartridge answers the current I/O read
    output                   y8960_present,      // a Y8960 is in a slot
    output                   y8960_ssg_mio_wr,   // 7FF0h/7FF1h write: main PSG address / data
    output                   y8960_opl2_mio_wr,  // 7FF2h/7FF3h write: MSX-AUDIO address / data
-   output             [7:0] y8960_vol_ssg,      // mixer volumes, 128 = x1 (also with no cartridge)
+   output             [7:0] y8960_vol_ssg,      // mixer volumes, 128 = x1 (also with no cartridge); the
+                                                // card's is 0 while the cartridge is muted
    output             [7:0] y8960_vol_opl2
 );
 
@@ -158,11 +159,27 @@ wire [7:0] y8960_vol_opll, y8960_vol_scc;
 logic signed [9:0]  opll_mul_q, scc_mul_q;
 wire  signed [18:0] opll_mul_w = vol_mul(opll_vol) * $signed({1'b0, y8960_vol_opll});
 wire  signed [18:0] scc_mul_w  = vol_mul(scc_vol)  * $signed({1'b0, y8960_vol_scc});
+//  The cartridge's mute (A5h/7FE1h written with bit 1 = 0) on the machine's chips that
+//  play its parts: the Audio Card, the SCC of its slot (a cartridge in the other slot
+//  keeps its own), and the OPLL unless the machine or another cartridge has one too --
+//  there is one chip for all, and theirs is not muted.  Not the PSG: the machine's own.
+wire        y8960_cart_muted;
+wire  [7:0] y8960_cart_vol_opl2;
+wire  [1:0] y8960_slot       = {|(cart_device[1] & DEV_Y8960), |(cart_device[0] & DEV_Y8960)};
+wire        opll_other       = |((msx_device | cart_device[1] | cart_device[0]) & DEV_OPL3);
+logic       y8960_mute_opll  = 1'b0, y8960_mute_card = 1'b0;
+logic [1:0] y8960_mute_scc   = 2'b00;
+always_ff @(posedge clk) begin
+   y8960_mute_card <= y8960_present & y8960_cart_muted;
+   y8960_mute_opll <= y8960_present & y8960_cart_muted & ~opll_other;
+   y8960_mute_scc  <= y8960_slot & {2{y8960_cart_muted}};
+end
+assign      y8960_vol_opl2   = y8960_mute_card ? 8'd0 : y8960_cart_vol_opl2;
 always_ff @(posedge clk) begin
    opll_mul_q <= opll_mul_w[16:7];
    scc_mul_q  <= scc_mul_w[16:7];
 end
-wire signed [24:0] opll_scaled = opll_mute ? 25'sd0 : $signed(sound_opll) * opll_mul_q;
+wire signed [24:0] opll_scaled = (opll_mute | y8960_mute_opll) ? 25'sd0 : $signed(sound_opll) * opll_mul_q;
 wire signed [24:0] scc_scaled  = $signed(scc_wave)   * scc_mul_q;
 wire signed [24:0] cpsg_scaled = $signed(sound_psg)  * $signed({1'b0, y8960_vol_ssg});   // cartridge PSGs
 // 19 bits, not 18: worst case is 51966 + 51966 + 32767 = 136699, which overflows
@@ -712,7 +729,7 @@ y8960_cart y8960
    .opll_mio_wr(y8960_opll_mio_wr),
    .vol_ssg(y8960_vol_ssg),
    .vol_opll(y8960_vol_opll),
-   .vol_opl2(y8960_vol_opl2),
+   .vol_opl2(y8960_cart_vol_opl2),
    .vol_scc(y8960_vol_scc),
    .io_en_ssg(y8960_en_ssg),
    .io_en_opll(y8960_en_opll),
@@ -722,6 +739,7 @@ y8960_cart y8960
    .io_en_timer(y8960_en_timer),
    .pcm_io(y8960_pcm_io),
    .pcm_out(y8960_pcm),
+   .muted(y8960_cart_muted),
    .audio_l(y8960_al),
    .audio_r(y8960_ar),
    .audio_valid()
@@ -777,8 +795,8 @@ scc_sound scc_sound
    .scc_dout(scc_sound_dout),
    // scc_en only reaches scc_sound's oe, and oe feeds nothing but the wave mix
    // (scc_sound.sv:23) -- muting here leaves register access and chip state alone.
-   .oe({|(cart_device[1] & (DEV_SCC | DEV_SCC2)) & scc_en[1],
-        |(cart_device[0] & (DEV_SCC | DEV_SCC2)) & scc_en[0]}),
+   .oe({|(cart_device[1] & (DEV_SCC | DEV_SCC2)) & scc_en[1] & ~y8960_mute_scc[1],
+        |(cart_device[0] & (DEV_SCC | DEV_SCC2)) & scc_en[0] & ~y8960_mute_scc[0]}),
    .wave(scc_wave),
    .sccPlusChip({|(cart_device[1] & DEV_SCC2), |(cart_device[0] & DEV_SCC2)}),
    // NOT gated on the *_sccReq strobes.  Those are only true during a bus cycle,

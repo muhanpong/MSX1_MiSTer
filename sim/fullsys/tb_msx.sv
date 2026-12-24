@@ -1507,6 +1507,7 @@ module tb;
    //  (hierarchical names cannot sit in an automatic initializer: wires)
    wire signed [9:0] yp_om = MSX.msx_slots.opll_mul_q, yp_sm = MSX.msx_slots.scc_mul_q;
    wire        [7:0] yp_pv = MSX.y8960_vol_ssg,        yp_cv = MSX.y8960_vol_opl2;
+   wire yp_mo = MSX.msx_slots.y8960_mute_opll;  wire [1:0] yp_ms = MSX.msx_slots.y8960_mute_scc;
    localparam int YP_N = 53;
    logic [7:0] yp_want [YP_N] = '{
       8'h41, 8'h42, 8'h00, 8'h01, 8'h02,              // 1 slot memory
@@ -1520,7 +1521,7 @@ module tb;
       8'hFF, 8'h7F, 8'hFD, 8'hFF, 8'hFF, 8'hFD, 8'hFF, 8'hFF,      // 11 system controller: baseline, 7Fh, FDh, FFh, other device, FDh, off, off
       8'h00, 8'h05, 8'h06,                            // 11 7FFFh, 7FFFh, C0h idle status
       8'h11, 8'hFF, 8'h06, 8'h5A, 8'hC6, 8'h06, 8'hFF, 8'h06,      // 12 OPL2_SEL: 7FFFh, C0h, C2h, R#09, timer 1, cleared, back
-      8'h00, 8'h03};                                  // 13 7FE1h
+      8'h00, 8'h02};                                  // 13 7FE1h
    logic [7:0] yp_mask [YP_N] = '{
       8'hFF, 8'hFF, 8'hFF, 8'hFF, 8'hFF,
       8'hFF, 8'hFF, 8'hFF,
@@ -1563,9 +1564,20 @@ module tb;
             if (int'(yp_pcm) != w) yp_bad++;
             yp_vol++;
          end
+         //  the cartridge's mute on the machine's chips: volumes back at x1 from the test
+         //  above except the card's 0; the OPLL only if no other one is in the machine; the
+         //  SCC of the Y8960's slot alone
+         if (yp_d == 8'd18) begin
+            automatic bit oth = |((msx_device | cart_device[0] | cart_device[1]) & DEV_OPL3);
+            automatic logic [1:0] sl = {|(cart_device[1] & DEV_Y8960), |(cart_device[0] & DEV_Y8960)};
+            automatic bit ok = (yp_cv == 8'd0) && (yp_mo == !oth) && (yp_ms == sl) && (sl != 2'd0);
+            $display("yprobe: muted: card %0d OPLL %0d SCC %b (want 0 %0d %b) %s", yp_cv, yp_mo, yp_ms, !oth, sl, ok ? "ok" : "BAD");
+            if (!ok) yp_bad++;
+            yp_vol++;
+         end
          if (yp_d == 8'h0F) begin
             yp_done = 1'b1;
-            $display("YPROBE RESULT %s (%0d bytes, %0d volume checks, %0d bad)", (yp_n == YP_N && yp_vol == 4 && yp_bad == 0) ? "PASS" : "FAIL", yp_n, yp_vol, yp_bad);
+            $display("YPROBE RESULT %s (%0d bytes, %0d volume checks, %0d bad)", (yp_n == YP_N && yp_vol == 5 && yp_bad == 0) ? "PASS" : "FAIL", yp_n, yp_vol, yp_bad);
             $finish;
          end
       end

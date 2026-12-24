@@ -10,7 +10,7 @@ Nothing else is changed; re-run after pulling upstream.
 """
 import os, re, shutil, subprocess, sys
 
-# What the core takes: SSG2, the OPM, the timer, the turbo R PCM (from v0.9.21), the address
+# What the core takes: SSG2, the OPM, the timer, the turbo R PCM (from v0.9.21 on), the address
 # decoder and the mixer.
 # The cartridge's OPLL, OPL2 + ADPCM and SCC are the machine's own chips
 # (rtl/peripheral/SOUND/y8960/y8960_cart.sv), and the board parts are not needed.

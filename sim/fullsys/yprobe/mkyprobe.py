@@ -29,7 +29,9 @@ tb_msx.sv holds the expected list.
                            a register written and read, timer 1; and back
   phase 13 PCM             7FE0h/7FE1h (v0.9.20): the control register reads back; the
                            level of a sample written there (phase 16) and to I/O A4h
-                           (phase 17: taken only on a machine without turbo R)
+                           (phase 17: taken only on a machine without turbo R);
+                           phase 18: 7FE1h bit 1 = 0 mutes the machine's chips that play
+                           the cartridge's parts (phase 9 has them on, 7FE1h not written)
   phase 0Fh done
 """
 import os, sys
@@ -187,12 +189,13 @@ poke(0x7FFF, 0x01); rep_in(0xC2); rep_in(0xC0)           # back: C2h silent, C0h
 
 phase(13)
 rep_mem(0x7FE1)                                          # after reset 00 (bits 4-0)
-poke(0x7FE1, 0x03); rep_mem(0x7FE1)                      # MUTE off, single buffer: reads 03
+poke(0x7FE1, 0x02); rep_mem(0x7FE1)                      # MUTE off, output at once: reads 02
 poke(0x7FE0, 0x47)
 phase(16)                                                # tb_msx.sv: the level of 47h
 out(0xA4, 0x20)
 phase(17)                                                # 20h, or 47h still on a turbo R
 poke(0x7FE1, 0x00)
+phase(18)                                                # muted: the card, the OPLL, the slot's SCC
 phase(0x0F)
 lab('end'); b(0x18, 0xFE)
 for pos, n, k in fix:
