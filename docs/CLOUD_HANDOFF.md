@@ -57,8 +57,8 @@ never merged back (about 700 commits apart); take single fixes by hand.
 6. Decisions for the user: OPLL rhythm in opposite phase (Y8960 v0.9.18) -- only while a Y8960
    is in a slot (as openMSX does) or not at all; whether to rename the fork to `MSX`.
 7. Waiting for board results from the user: rbf 20261223a in general (a stable HDMI picture, the
-   Y8960 PCM on a non-turbo-R machine, `CALL PCM PLAY` with BIOS v0.5.8, spec test 1.1 from
-   `tools/y8960test/`: 15, 19 and 20 expected to PASS), Y8960 CANCAN detection
+   Y8960 PCM on a non-turbo-R machine, `CALL PCM PLAY` with BIOS v0.5.8, spec test 1.1,
+   `releases/Y8960_SPECTEST_20261223_3414776.rom`: 15, 19 and 20 expected to PASS), Y8960 CANCAN detection
    with a rebuilt FW pack, the Y8960 spec test ROM, Stadium Hero V9968 self-check ROMs (border
    colour), the V9990 Reset & Detach boot failure (plain OSD reset / V9990 off), the
    synthesized Nextor MegaFlashROM image with a VHD.
