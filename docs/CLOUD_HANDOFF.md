@@ -69,7 +69,8 @@ never merged back (about 700 commits apart); take single fixes by hand.
    `7FFFh` <- 78h reading 00h, which reads 10h since v0.9.20 (OPL2_SEL, bit 4), so it never set
    the enabler, and MoonSound is off while a Y8960 is in a slot. With 68h / 00h instead (and
    87h / 87h) the user reports that it sounds; on which rbf was not said. Same in full-machine
-   simulation, no BIOS in the slot: 40h device 80h reads 7Fh, 78h -> 10h, 68h -> 00h, 87h -> 87h,
+   simulation, a stand-in BIOS image in the slot (with no image at all the slot is empty and
+   nothing answers: `sim/fullsys/yprobe/run.sh`, `nobios`): 40h device 80h reads 7Fh, 78h -> 10h, 68h -> 00h, 87h -> 87h,
    OPM timer A at 800 = 4.004 ms, `audio_l` 7761 with the enabler at 04h and 0 with it at 00h.
    Still waiting for, on 20261223a: a stable HDMI picture over a longer time; `CALL PCM PLAY` with
    BIOS v0.5.8 on a machine that is not a turbo R; the spec test 1.1
