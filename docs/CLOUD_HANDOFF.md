@@ -8,7 +8,7 @@ cannot, and how to set the tools up. Reports to the user are in Korean; commits 
 
 | Branch | What | State (2026-12-21) |
 |---|---|---|
-| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261223a (76f0820, not board-tested: item 7 below). Latest GitHub release seen (2026-12-24): `v9968-20261207a` (rbf b6886f8); newer ones are for the user to publish. Board-tested up to `v9968-20261124a` |
+| `V9968_Geo3D` (default) | The main line: MSX2/MSX2++ core with HRA!'s V9968 VDP, Geo3D, Y8960 cartridge, MoonSound, MSX-AUDIO, turbo R | Latest rbf in `releases/`: 20261224a (d09eb91, partly board-tested: item 7 below). Latest GitHub release seen (2026-12-24): `v9968-20261207a` (rbf b6886f8); newer ones are for the user to publish. Board-tested up to `v9968-20261124a` |
 | `nextz80_v9990` | V9958 core + V9990 (GFX9000) | Release `nextz80_v9990-20261124a` (450201f), board-OK |
 | `nextz80` | V9958 known-good control. Frozen for VDP changes; VDP-independent features may be ported | 8 local commits (MSX-AUDIO add-on, JoyMega, 2026-11-10..13) are on `wip/nextz80-20261113`, not on `nextz80` |
 | others (`opl4_scratch`, `cpuswap*`, `rz80`, ...) | Older experiments of other sessions | Not part of this handoff |
@@ -28,11 +28,11 @@ never merged back (about 700 commits apart); take single fixes by hand.
 
 ## Open work (in order)
 
-0. **Y8960 v0.9.20/21 done 2026-12-23, in rbf 20261223a (board check pending)**: PCM at 7FE0h/7FE1h
+0. **Y8960 v0.9.20/21 done 2026-12-23, in rbf 20261223a**: PCM at 7FE0h/7FE1h
    (upstream's tr_pcm replaces the `pcm_cart` mode of turbor.sv), OPL2_SEL (7FFFh bit 4). Upstream
    checked that day: Y8960 2228ece (v0.9.21), V9968 48d867f (v0.99.16, nothing new). openMSX
    follows the Y8960 up to v0.9.19.
-   **Upstream 1a6e9f9 (2026-12-24) taken the same day (board check pending):** A5h/7FE1h bit 0 is
+   **Upstream 1a6e9f9 (2026-12-24) taken the same day, in rbf 20261224a (board: item 7):** A5h/7FE1h bit 0 is
    0 = output at once, 1 = hold to the next 15.7 kHz step (the reverse of v0.9.21 and of item 1),
    a write to A4h/7FE0h restarts the counter, and bit 1 = 0 mutes the whole cartridge. The mute
    is by the user's choice not upstream's: there it holds from the reset on, here only once
@@ -68,13 +68,16 @@ never merged back (about 700 commits apart); take single fixes by hand.
    cartridge in slot B. The cause was in the title, not here: it looked for the cartridge by
    `7FFFh` <- 78h reading 00h, which reads 10h since v0.9.20 (OPL2_SEL, bit 4), so it never set
    the enabler, and MoonSound is off while a Y8960 is in a slot. With 68h / 00h instead (and
-   87h / 87h) the user reports that it sounds; on which rbf was not said. Same in full-machine
+   87h / 87h) it sounds. Same in full-machine
    simulation, a stand-in BIOS image in the slot (with no image at all the slot is empty and
    nothing answers: `sim/fullsys/yprobe/run.sh`, `nobios`): 40h device 80h reads 7Fh, 78h -> 10h, 68h -> 00h, 87h -> 87h,
    OPM timer A at 800 = 4.004 ms, `audio_l` 7761 with the enabler at 04h and 0 with it at 00h.
-   Still waiting for, on 20261223a: a stable HDMI picture over a longer time; `CALL PCM PLAY` with
-   BIOS v0.5.8 on a machine that is not a turbo R; the spec test 1.1
-   (`releases/Y8960_SPECTEST_20261223_3414776.rom`: 15, 19 and 20 expected to PASS); and, as their
+   **Board, 2026-12-25, rbf 20261224a (the user): that title plays, SCC games and games on the
+   machine's own FM play.** Machine packs and slots were not said.
+   Still waiting for, on 20261224a: a stable HDMI picture over a longer time; Y8960 sound with BIOS
+   v0.5.7 on a machine that is not a turbo R (`CALL MUSIC`; the mute must not hold); `CALL PCM PLAY` with
+   BIOS v0.5.8 on a machine that is not a turbo R; the spec test 1.2
+   (`releases/Y8960_SPECTEST_20261224_d09eb91.rom`: 15, 19 and 20 expected to PASS); and, as their
    code changed too, the turbo R's own PCM, MSX-AUDIO and MoonSound titles without the Y8960.
    Older: Stadium Hero V9968 self-check ROMs (border colour), the V9990 Reset & Detach boot
    failure (plain OSD reset / V9990 off), the synthesized Nextor MegaFlashROM image with a VHD.
@@ -197,11 +200,12 @@ TMPDIR=/tmp/qtmp Q=~/qshim REV=MSX1_V9968 ASM=1 SEED=42 tools/sdram128/compile.s
   in two registered steps (76f0820) it is at 1105 and SEED 44 passes: rbf 20261223a, +0.046 ns,
   all four corners pass. The margin stays thin: 41, 42, 43, 47 and 48 fail (-0.064 to -0.490 ns),
   mostly on the HDMI and V9968 clocks. The previous release's code passes at 42 and 43 of 41-44.
+  At d09eb91 SEED 44, the first one tried, passes: rbf 20261224a, +0.084 ns, Slow -40 C +0.004 ns.
   So when seeds that used to pass fail by tenths of a ns: compare `|sdram_tdm:sdram|` in
   "Resource Utilization by Entity" of the two map reports (map alone, 9 minutes) and fit the
   previous release at the same seed before trying more seeds.
 - At c3ba45b: SEED 41 -0.009 ns (clk_vdp, V9968 screen mode path: no rbf), SEED 42 +0.009 ns.
-  `check_timing.sh` judges the default corner only (Slow 100 C). SEED 42 in the others: Slow -40 C
+  `check_timing.sh` judges the default corner only (Slow 100 C); run the other three before a release. SEED 42 in the others: Slow -40 C
   setup -0.091 ns (HDMI clock), both Fast corners pass. Whether earlier releases met Slow -40 C is
   not recorded here.
 - Release rbf names, from 20261221a on: the core name tells the VDP -- `MSX1v_` for a core with the
