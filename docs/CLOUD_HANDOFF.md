@@ -36,11 +36,17 @@ never merged back (about 700 commits apart); take single fixes by hand.
    0 = output at once, 1 = hold to the next 15.7 kHz step (the reverse of v0.9.21 and of item 1),
    a write to A4h/7FE0h restarts the counter, and bit 1 = 0 mutes the whole cartridge. The mute
    is by the user's choice not upstream's: there it holds from the reset on, here only once
-   A5h/7FE1h has been written (`mute_armed`, y8960_cart.sv), because the published BIOS (v0.5.7;
-   v0.5.8 is a tag without a download) never writes it. On a turbo R the I/O write to A5h now
+   A5h/7FE1h has been written (`mute_armed`, y8960_cart.sv), because BIOS v0.5.7 and older
+   software never write it. On a turbo R the I/O write to A5h now
    reaches the cartridge too, A4h still does not. The machine's chips that play the cartridge's
    parts are muted in msx_slots.sv: the card, the SCC of its slot, the OPLL if it is the only one.
-   When BIOS v0.5.8 is out, ask the user whether the mute should hold from the reset on.
+   BIOS v0.5.8, published 2026-12-26, writes 7FE1h = 03h in its INIT and plays with A5h = 03h, the
+   buffer rule of 20261224a (20261223a has the reverse); read in the ROM, not run.
+   **For the next rbf (the user, 2026-12-26: not worth a build of its own):** Y8960 v0.9.23
+   (5ee9efb, 2026-12-24), only `tr_pcm.v`: the PCM step is 1368 clocks instead of 1364, a write to
+   A4h restarts the counter only with SEL (bit 3) = 0, the comparator (bit 7) compares D/A codes.
+   `tools/y8960/import.py`, then `sim/y8960/tb_y8960.sv` (it wants 1364). V9968 checked the same
+   day: still 48d867f.
 
 1. **Done 2026-12-21, in rbf 20261221a; reversed again by upstream 1a6e9f9, see item 0.** **Y8960 PCM, A5h bit 0 is inverted** (a defect in the release): in the cartridge mode
    (`rtl/peripheral/turbor/turbor.sv`, input `pcm_cart`) bit 0 must mean 0 = double buffer,
