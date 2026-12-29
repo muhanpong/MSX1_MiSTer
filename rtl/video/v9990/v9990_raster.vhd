@@ -110,6 +110,7 @@ architecture rtl of v9990_raster is
    signal hr, vr      : std_logic;
    signal hl_line     : unsigned(10 downto 0);
    signal hl_x        : unsigned(11 downto 0);
+   signal hl_on       : std_logic;
 
 begin
 
@@ -178,7 +179,10 @@ begin
 
    -- Line interrupt position: line and clock, the offset (up to 2880
    -- clocks) carried into the next line (B5 / B6: up to two lines).
-   process (regs, mcs, top, line_len)
+   -- Measured on a real V9990 (openMSX doc/internal/v9990-overscan-hirq,
+   -- v9990-hirq): the overscan modes count from the first line of the normal
+   -- display too, and in the last 4 lines of the frame it never comes.
+   process (regs, mcs, top, line_len, mode, os_f, pal_f)
       variable off  : unsigned(11 downto 0);
       variable line : unsigned(10 downto 0);
    begin
@@ -188,6 +192,18 @@ begin
          off := resize(resize(unsigned(regs(R_INT3)(3 downto 0)), 12) * 128, 12);
       end if;
       line := unsigned(std_logic_vector'(regs(R_INT2)(1 downto 0) & regs(R_INT1))) + resize(top, 11);
+      if os_f then
+         if pal_f = '1' then
+            line := line + V_BORDER_PAL;
+         else
+            line := line + V_BORDER_NTSC;
+         end if;
+      end if;
+      hl_on <= '1';
+      if not is_highscan(mode)
+         and ((pal_f = '0' and line >= 262 - 4) or (pal_f = '1' and line >= 313 - 4)) then
+         hl_on <= '0';
+      end if;
       for k in 1 to 2 loop
          if off >= line_len then
             off  := off - line_len;
@@ -240,7 +256,7 @@ begin
             hcnt <= hcnt + 1;
          end if;
 
-         if hcnt = hl_x and (regs(R_INT2)(7) = '1' or resize(vcnt, 11) = hl_line) then
+         if hcnt = hl_x and (regs(R_INT2)(7) = '1' or (hl_on = '1' and resize(vcnt, 11) = hl_line)) then
             irq_h_o <= '1';
          end if;
 

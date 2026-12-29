@@ -147,8 +147,12 @@ SDRAM traffic). Ports `60h`-`6Fh`, the interrupt, and a WAIT handshake like Moon
   needs nearly the whole line, and the round robin let a long LMMM burst make the line late:
   a torn band on the board (*Ninja-Kid II* V9990 port, area 24). The CPU keeps its turn.
   Commands issued during P1/P2 display now run mostly in the line gaps and the blanking.
-- **Not in the core**: the kanji ROM command (CMMK), ADVN, PSET moving DX/DY. Open items are
-  listed in [`docs/TODO_v9990.md`](docs/TODO_v9990.md).
+- **As measured on a real V9990 by openMSX** (local change, no rbf yet): what each command
+  leaves in its registers, PSET/ADVN stepping, the P1 write mask details, the line interrupt in
+  the overscan modes and near the frame end, YJKP/YUVP, P1 layers off (SDA/SDB). List:
+  [`rtl/video/v9990/README.md`](rtl/video/v9990/README.md); check: `sim/v9990/run.sh all`.
+- **Not in the core**: a kanji ROM for CMMK. Open items are listed in
+  [`docs/TODO_v9990.md`](docs/TODO_v9990.md).
 - **Licence**: the V9990 core is BSD-3 (Copyright 2026 Ramon Martinez); the full text is under
   [Third-party licences](#third-party-licences). Its use here does not imply his endorsement.
 - **Verified**: the V9990 3D demo and *Monkey Island 2* (NEO-16) on the board; the core's VRAM

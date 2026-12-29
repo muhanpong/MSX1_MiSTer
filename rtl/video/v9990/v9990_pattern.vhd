@@ -493,6 +493,13 @@ begin
             backdrop := unsigned(regs(R_BACKDROP)(5 downto 0));
             ca := unsigned(rd_a(3 downto 0));
             cb := unsigned(rd_b);
+            -- R#22 bits 7, 6 (SDA, SDB): layer A / B of P1 off, at once.
+            if regs(R_SCBY0 + 1)(7) = '1' and cl.p2 = '0' then
+               ca := (others => '0');
+            end if;
+            if regs(R_SCBY0 + 1)(6) = '1' then
+               cb := (others => '0');
+            end if;
             if cl.p2 = '1' then
                o_fg <= '0';
                if ca = 0 then

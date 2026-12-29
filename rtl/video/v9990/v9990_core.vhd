@@ -427,8 +427,11 @@ begin
          p1.direct <= pix_direct;
          p1.hit    <= cur_hit;
       elsif disp = '1' then
-         -- Front sprites over the layers, back ones over the background.
-         if spr_hit = '1' and (spr_front = '1' or pat_fg = '0') then
+         -- Front sprites over the layers, back ones over the background.  In
+         -- P1 with one layer off (R#22 SDA, SDB) there are none, with both off
+         -- they show again (measured, openMSX doc/internal/v9990-sdasdb).
+         if spr_hit = '1' and (spr_front = '1' or pat_fg = '0')
+            and (mode /= DM_P1 or regs(R_SCBY0 + 1)(7) = regs(R_SCBY0 + 1)(6)) then
             idx1 <= spr_idx;
          else
             idx1 <= pat_idx;

@@ -38,8 +38,16 @@
 -- modes (P1, P2, 2 / 4 / 8 / 16 bpp).  Functionally like openMSX
 -- V9990CmdEngine (see sim/v9990_cmd.py, the reference model the RTL is
 -- tested against), without its timing: one VRAM access at a time, as fast
--- as the VRAM port allows.  Like openMSX, CMMK and ADVN do nothing and
--- PSET does not move DX / DY.
+-- as the VRAM port allows.
+--
+-- What a command leaves in the registers, BD and BX, NX 0 = 4096, the first
+-- step of LINE and the P1 details (the 16-bit data output register, the
+-- color of LMMV, the last byte of LMCM) follow the measurements on a real
+-- V9990 in openMSX (doc/internal/v9990-cmdend, v9990-p1-wm).  The engine
+-- counts with the registers: NY is the row counter, decremented once more at
+-- the end of every command but LINE; SX is the X counter of the commands
+-- that read no source, DX that of those that do not draw, both end at 0.
+-- CMMK is that of a V9990 without a kanji ROM (it moves DY only).
 --
 -- Transfers through P#2: TR is set once the engine is ready for the next
 -- byte (openMSX sets it at once and does the work in no time).
@@ -114,6 +122,9 @@ architecture rtl of v9990_cmd is
    signal LOG       : std_logic_vector(4 downto 0) := (others => '0');
    signal WM, FG, BG : std_logic_vector(15 downto 0) := (others => '0');
    signal op        : natural range 0 to 15 := 0;
+   signal op_new    : natural range 0 to 15 := 0;     -- R#52, taken when the VRAM access is done
+   signal op_we     : std_logic := '0';
+   signal AYE, AYM  : std_logic := '0';               -- R#52 bits 2, 3 (PSET, ADVN)
 
    -- Engine state.
    signal cm        : cm_t := CM_P1;
@@ -126,7 +137,9 @@ architecture rtl of v9990_cmd is
    signal bits_left : unsigned(3 downto 0) := (others => '0');
    signal end_after_read : std_logic := '0';
    signal tr, bd, ce : std_logic := '0';
-   signal border_x  : u16 := (others => '0');
+   -- P1: the data output register to both VRAM chips; a write loads the lane
+   -- of its layer only, the other one keeps what it held.
+   signal latch     : std_logic_vector(15 downto 0) := (others => '0');
    signal irq       : std_logic := '0';
    signal pi        : unsigned(2 downto 0) := (others => '0');   -- pixel in the byte
    signal acc       : std_logic_vector(15 downto 0) := (others => '0');  -- LMCM / BMLX byte
@@ -289,7 +302,7 @@ architecture rtl of v9990_cmd is
 
    function wnx(n : u16) return u16 is
    begin
-      if n = 0 then return to_unsigned(2048, 16); else return n; end if;
+      if n = 0 then return to_unsigned(4096, 16); else return n; end if;
    end function;
 
    function wny(n : u16) return u16 is
@@ -309,6 +322,8 @@ begin
       variable hit   : boolean;
       variable msk, col : std_logic_vector(7 downto 0);
       variable bpp   : natural;
+      variable lat   : std_logic_vector(15 downto 0);
+      variable wbe   : std_logic_vector(1 downto 0);
 
       -- Start a VRAM access; the FSM goes to S_MEM and back to r.
       procedure mem(addr : unsigned(17 downto 0); we : std_logic; be : std_logic_vector(1 downto 0);
@@ -323,6 +338,16 @@ begin
          st     <= S_MEM;
       end procedure;
 
+      -- Write one byte at paddr.
+      procedure write_lane(b : std_logic_vector(7 downto 0)) is
+      begin
+         if paddr(18) = '1' then
+            mem(paddr(17 downto 0), '1', "10", b & b, S_STEP);
+         else
+            mem(paddr(17 downto 0), '1', "01", b & b, S_STEP);
+         end if;
+      end procedure;
+
       procedure ready is
       begin
          op  <= OP_STOP;
@@ -330,6 +355,12 @@ begin
          tr  <= '0';
          irq <= '1';
          st  <= S_IDLE;
+      end procedure;
+
+      -- The end of the commands that do not count rows (STOP, SRCH, PSET, ADVN).
+      procedure end_dec_ny is
+      begin
+         NY <= (NY - 1) and x"0FFF";
       end procedure;
 
    begin
@@ -359,13 +390,16 @@ begin
                when 13 => LOG <= v(4 downto 0);
                when 14 => WM(7 downto 0)  <= v;
                when 15 => WM(15 downto 8) <= v;
-               when 16 => FG(7 downto 0)  <= v;
-               when 17 => FG(15 downto 8) <= v;
+               when 16 => FG(7 downto 0)  <= v; bd <= '0';
+               when 17 => FG(15 downto 8) <= v; bd <= '0';
                when 18 => BG(7 downto 0)  <= v;
                when 19 => BG(15 downto 8) <= v;
                when 20 =>
-                  op <= to_integer(unsigned(v(7 downto 4)));
-                  ce <= '1';
+                  op_new <= to_integer(unsigned(v(7 downto 4)));
+                  op_we  <= '1';
+                  AYE    <= v(2);
+                  AYM    <= v(3);
+                  ce     <= '1';
                   -- Command mode from R#6 (P1, P2 or bitmap and the color
                   -- depth) as it is now, not the mode of the current line:
                   -- SymbOS G9K sets R#6 and starts a command straight after.
@@ -383,7 +417,6 @@ begin
                         width <= shift_left(to_unsigned(256, 12), to_integer(unsigned(regs(R_SCRMODE0)(3 downto 2))));
                         wlog  <= 8 + to_integer(unsigned(regs(R_SCRMODE0)(3 downto 2)));
                   end case;
-                  st <= S_START;
                when others => null;
             end case;
          end if;
@@ -412,7 +445,16 @@ begin
          when S_START =>
             pi <= (others => '0');
             case op is
-               when OP_STOP | OP_CMMK | OP_ADVN =>
+               when OP_STOP =>
+                  end_dec_ny;
+                  ready;
+               when OP_CMMK =>
+                  if ARG(3) = '1' then
+                     DY <= (DY - NY) and x"0FFF";
+                  else
+                     DY <= (DY + NY) and x"0FFF";
+                  end if;
+                  NY <= x"0FFF";
                   ready;
                when OP_LMMC | OP_CMMC =>
                   ANX <= wnx(NX);
@@ -467,10 +509,10 @@ begin
                   end if;
                   st <= S_PIX;
                when OP_LINE =>
-                  if NX = 0 then
+                  if NX < 2 then
                      ASX <= (others => '0');
                   else
-                     ASX <= shift_right(NX - 1, 1);
+                     ASX <= shift_right(NX, 1) - 1;
                   end if;
                   ADX <= DX;
                   ANX <= (others => '0');
@@ -482,8 +524,14 @@ begin
                   a := address_of(cm, SX, SY, wlog);
                   paddr <= a;
                   mem(a(17 downto 0), '0', "11", (others => '0'), S_POINT);
+                  -- Ends like an LMCM of one row.
+                  SY <= (SY + dys) and x"0FFF";
+                  DX <= (others => '0');
+                  NY <= (NY - 2) and x"0FFF";
                when OP_PSET =>
                   st <= S_PIX;
+               when OP_ADVN =>
+                  st <= S_STEP;
                when others =>
                   ready;
             end case;
@@ -535,9 +583,24 @@ begin
             end if;
 
          when S_LMCM =>
-            -- Read the pixels of the next byte (16 bpp: none, like openMSX).
+            -- Read the pixels of the next byte (16 bpp: the low byte of the
+            -- pixel, then the high one).
             if tr = '0' and data_rd = '0' then
-               if ppb_of(cm) = 0 or ANY = 0 or pi = ppb_of(cm) then
+               if cm = CM_BPP16 and bits_left /= 0 then
+                  bits_left <= x"0";
+                  data <= partial;
+                  tr   <= '1';
+                  if ANY = 0 then
+                     end_after_read <= '1';
+                  end if;
+                  st   <= S_WAIT_READ;
+               elsif cm = CM_BPP16 and pi /= 0 then
+                  bits_left <= x"1";
+                  data    <= acc(7 downto 0);
+                  partial <= acc(15 downto 8);
+                  tr   <= '1';
+                  st   <= S_WAIT_READ;
+               elsif cm /= CM_BPP16 and (ANY = 0 or pi = ppb_of(cm)) then
                   data <= acc(7 downto 0);
                   tr   <= '1';
                   st   <= S_WAIT_READ;
@@ -568,6 +631,8 @@ begin
                      -- Source color.
                      if op = OP_CMMC or op = OP_CMMM then
                         if data(7) = '1' then srcv <= FG; else srcv <= BG; end if;
+                     elsif op = OP_LMMV and cm = CM_P1 then
+                        srcv <= FG(7 downto 0) & FG(7 downto 0);
                      else
                         srcv <= FG;
                      end if;
@@ -677,12 +742,15 @@ begin
             end if;
             if hit xor (ARG(1) = '1') then
                bd <= '1';
-               border_x <= ASX;
+               SX <= ASX and x"07FF";
+               DX <= (others => '0');
+               end_dec_ny;
                ready;
             elsif ((ASX + dxs) and resize(width, 16)) /= 0 then
                bd <= '0';
-               border_x <= ASX + dxs;
-               ASX <= ASX + dxs;
+               SX <= (ASX + dxs) and x"07FF";
+               DX <= (others => '0');
+               end_dec_ny;
                ready;
             else
                ASX <= ASX + dxs;
@@ -725,18 +793,33 @@ begin
                   if paddr(18) = '1' then s := srcv(15 downto 8); else s := srcv(7 downto 0); end if;
                else
                   s := srcv(7 downto 0);
+                  if cm = CM_P1 and op /= OP_BMLL then
+                     s := s and field_mask(cm, px);
+                  end if;
                end if;
                nw := log_op(LOG, s, d, bpp);
-               if op = OP_BMLL then
-                  m2 := m1;
+               if cm = CM_P1 and op /= OP_BMLL then
+                  -- Both chips are written with the output register, through
+                  -- WM and the field of the pixel; not at all if WM masks the
+                  -- pixel out on its own layer.
+                  lat := latch;
+                  if paddr(18) = '1' then lat(15 downto 8) := nw; else lat(7 downto 0) := nw; end if;
+                  latch <= lat;
+                  wbe := "00";
+                  m2 := field_mask(cm, px);
+                  r16 := (WM(15 downto 8) and m2) & (WM(7 downto 0) and m2);
+                  if r16(7 downto 0) /= x"00" then wbe(0) := '1'; end if;
+                  if r16(15 downto 8) /= x"00" then wbe(1) := '1'; end if;
+                  if (paddr(18) = '1' and wbe(1) = '0') or (paddr(18) = '0' and wbe(0) = '0') then
+                     st <= S_STEP;
+                  else
+                     mem(paddr(17 downto 0), '1', wbe, (mrdata and not r16) or (lat and r16), S_STEP);
+                  end if;
+               elsif op = OP_BMLL then
+                  write_lane((d and not m1) or (nw and m1));
                else
                   m2 := m1 and field_mask(cm, px);
-               end if;
-               v := (d and not m2) or (nw and m2);
-               if paddr(18) = '1' then
-                  mem(paddr(17 downto 0), '1', "10", v & v, S_STEP);
-               else
-                  mem(paddr(17 downto 0), '1', "01", v & v, S_STEP);
+                  write_lane((d and not m2) or (nw and m2));
                end if;
             end if;
 
@@ -818,12 +901,16 @@ begin
                      DY <= DY + dys;
                      if op = OP_LMMM then
                         SX <= SX + dxs - resize(NX * dxs, 16);
+                     end if;
+                     if op = OP_LMMM or op = OP_LMMV then
                         SY <= SY + dys;
                      end if;
                      if ANY = 1 then
                         done := true;
-                     elsif op = OP_LMMC and cm /= CM_BPP16 then
-                        ANX <= NX;                 -- (openMSX: not wrapped here)
+                        NY   <= x"0FFF";
+                        if op = OP_LMMV or op = OP_LMMC or op = OP_CMMC then
+                           SX <= (others => '0');
+                        end if;
                      else
                         ANX <= wnx(NX);
                      end if;
@@ -870,6 +957,10 @@ begin
                      SY <= SY + dys;
                      if ANY = 1 then
                         done := true;
+                        NY   <= x"0FFF";
+                        if op = OP_LMCM then
+                           DX <= (others => '0');
+                        end if;
                      else
                         ANX <= wnx(NX);
                      end if;
@@ -879,9 +970,24 @@ begin
                   end if;
                   if op = OP_LMCM then
                      if paddr(18) = '1' then v := mrdata(15 downto 8); else v := mrdata(7 downto 0); end if;
-                     acc(7 downto 0) <= acc(7 downto 0) or (shift_px(cm, v, SX, resize(pi, 16)) and field_mask(cm, resize(pi, 16)));
+                     if cm = CM_BPP16 then
+                        acc <= mrdata;
+                     elsif cm = CM_P1 then
+                        -- The first pixel loads the whole byte (nibbles swapped
+                        -- if needed), the second one replaces its own nibble.
+                        if (SX(0) xor pi(0)) = '1' then
+                           v := v(3 downto 0) & v(7 downto 4);
+                        end if;
+                        if pi = 0 then
+                           acc(7 downto 0) <= v;
+                        else
+                           acc(3 downto 0) <= v(3 downto 0);
+                        end if;
+                     else
+                        acc(7 downto 0) <= acc(7 downto 0) or (shift_px(cm, v, SX, resize(pi, 16)) and field_mask(cm, resize(pi, 16)));
+                     end if;
                      pi <= pi + 1;
-                     if done then
+                     if done and cm /= CM_BPP16 then
                         end_after_read <= '1';
                      end if;
                      st <= S_LMCM;
@@ -914,6 +1020,9 @@ begin
                   end if;
                   nb_bytes <= nb_bytes - 1;
                   if nb_bytes = 1 then
+                     SY <= (SY + NY) and x"0FFF";
+                     DY <= (DY + NY) and x"0FFF";
+                     NY <= x"0FFF";
                      ready;
                   else
                      st <= S_PIX;
@@ -938,18 +1047,26 @@ begin
                   end if;
                   ANX <= ANX + 1;
                   -- End: ANX was NX, or the new ADX is outside the image.
-                  if ANX = NX then
-                     ready;
-                  elsif ARG(0) = '0' and ((ADX + dxs) and resize(width, 16)) /= 0 then
-                     ready;
-                  elsif ARG(0) = '1' and ASX < NY and ((ADX + dxs) and resize(width, 16)) /= 0 then
-                     ready;
-                  elsif ARG(0) = '1' and not (ASX < NY) and (ADX and resize(width, 16)) /= 0 then
+                  if ANX = NX
+                     or (ARG(0) = '0' and ((ADX + dxs) and resize(width, 16)) /= 0)
+                     or (ARG(0) = '1' and ASX < NY and ((ADX + dxs) and resize(width, 16)) /= 0)
+                     or (ARG(0) = '1' and not (ASX < NY) and (ADX and resize(width, 16)) /= 0) then
+                     SX <= (others => '0');
                      ready;
                   else
                      st <= S_PIX;
                   end if;
-               when OP_PSET =>
+               when OP_PSET | OP_ADVN =>
+                  -- AYE steps DY, back with AYM.  (AXE, AXM: nothing seen.)
+                  if AYE = '1' then
+                     if AYM = '1' then
+                        DY <= (DY - 1) and x"0FFF";
+                     else
+                        DY <= (DY + 1) and x"0FFF";
+                     end if;
+                  end if;
+                  SX <= (others => '0');
+                  end_dec_ny;
                   ready;
                when others =>
                   ready;
@@ -963,20 +1080,30 @@ begin
             end if;
          end case;
 
+         -- R#52 written: the command starts at once, whatever runs, but not
+         -- while a VRAM access is under way.
+         if op_we = '1' and (st /= S_MEM or vram_ack_i = '1') then
+            op_we <= '0';
+            op    <= op_new;
+            ce    <= '1';
+            mreq  <= '0';
+            st    <= S_START;
+         end if;
+
          if clear = '1' then
             SX <= (others => '0'); SY <= (others => '0');
             DX <= (others => '0'); DY <= (others => '0');
             NX <= (others => '0'); NY <= (others => '0');
             ARG <= (others => '0'); LOG <= (others => '0');
             WM <= (others => '0'); FG <= (others => '0'); BG <= (others => '0');
-            op <= OP_STOP; ce <= '0'; tr <= '0';
+            op <= OP_STOP; op_we <= '0'; ce <= '0'; tr <= '0';
             irq <= '0';
             st <= S_IDLE;
             mreq <= '0';
          end if;
          if reset_n = '0' then
-            op <= OP_STOP; ce <= '0'; tr <= '0'; bd <= '0';
-            border_x <= (others => '0');
+            op <= OP_STOP; op_we <= '0'; ce <= '0'; tr <= '0'; bd <= '0';
+            latch <= (others => '0');
             end_after_read <= '0';
             st <= S_IDLE;
             mreq <= '0';
@@ -986,7 +1113,7 @@ begin
 
    data_out   <= data when tr = '1' else x"FF";
    status_o   <= tr & "00" & bd & "000" & ce;
-   border_x_o <= std_logic_vector(border_x);
+   border_x_o <= "00000" & std_logic_vector(SX(10 downto 0));     -- R#53-R#54 read SX
    irq_o      <= irq;
 
    vram_req_o   <= mreq;

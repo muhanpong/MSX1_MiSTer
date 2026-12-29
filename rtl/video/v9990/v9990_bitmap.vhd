@@ -125,6 +125,7 @@ architecture rtl of v9990_bitmap is
    type line_t is record
       show   : std_logic;
       cmode  : cmode_t;
+      yae    : std_logic;                  -- YJK / YUV mixed with palette pixels
       bpp    : unsigned(1 downto 0);       -- 0: 2, 1: 4, 2: 8, 3: 16 bits
       hires  : std_logic;
       paloff : unsigned(3 downto 0);
@@ -135,7 +136,7 @@ architecture rtl of v9990_bitmap is
       frac   : std_logic;                  -- B6: a pixel every 273 / 160 clocks
       cur    : cursors_t;
    end record;
-   constant NO_LINE : line_t := ('0', C_BP4, "00", '0', "0000", "00000", '0',
+   constant NO_LINE : line_t := ('0', C_BP4, '0', "00", '0', "0000", "00000", '0',
                                  (others => '0'), "1000", '0', (NO_CURSOR, NO_CURSOR));
    signal nl, cl : line_t := NO_LINE;
 
@@ -309,6 +310,7 @@ begin
                      end case;
                end case;
                nl.cmode  <= m;
+               nl.yae    <= regs(R_PALCTRL)(5);
                nl.bpp    <= to_unsigned(b, 2);
                nl.paloff <= unsigned(regs(R_PALCTRL)(3 downto 0));
                if mode = DM_B4 or mode = DM_B7 or is_highscan(mode) then
@@ -626,6 +628,11 @@ begin
                      o_rgb <= std_logic_vector(clamp5(yy + u) & clamp5(yy + vv) & clamp5(t));
                   else
                      o_rgb <= std_logic_vector(clamp5(yy + u) & clamp5(t) & clamp5(yy + vv));
+                  end if;
+                  -- YJKP, YUVP (R#13 bit 5): bit 3 set, a palette pixel.
+                  if cl.yae = '1' and bt(3) = '1' then
+                     o_direct <= '0';
+                     o_idx    <= "00" & unsigned(bt(7 downto 4));
                   end if;
             end case;
 

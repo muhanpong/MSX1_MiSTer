@@ -1,0 +1,802 @@
+diff --git a/sim/runner.py b/sim/runner.py
+index 435eeb1..85eed75 100644
+--- a/sim/runner.py
++++ b/sim/runner.py
+@@ -1,14 +1,21 @@
+-"""Build the V9990 simulation with NVC and run cocotb test modules."""
++"""Build the V9990 simulation with NVC or GHDL and run cocotb test modules.
++
++V9990_SIM       nvc or ghdl (default: the one installed)
++V9990_RTL       the RTL directory (default ../rtl)
++V9990_BUILD     the build directory (default sim_build)
++"""
+ 
+ import os
++import shutil
+ import sys
+ from pathlib import Path
+ 
+ from cocotb_tools.runner import get_runner
+ 
+ SIM_DIR = Path(__file__).resolve().parent
+-RTL_DIR = SIM_DIR.parent / "rtl"
+-BUILD_DIR = SIM_DIR / "sim_build"
++RTL_DIR = Path(os.environ.get("V9990_RTL", SIM_DIR.parent / "rtl")).resolve()
++BUILD_DIR = Path(os.environ.get("V9990_BUILD", SIM_DIR / "sim_build")).resolve()
++SIM = os.environ.get("V9990_SIM") or ("nvc" if shutil.which("nvc") else "ghdl")
+ TOPLEVEL = "v9990_tb"
+ 
+ # Analysis order matters: each unit after the ones it instantiates.
+@@ -25,16 +32,17 @@ RTL_SOURCES = [
+     "v9990_core.vhd",
+ ]
+ TB_SOURCES = ["tb/v9990_tb.vhd"]
+-BUILD_ARGS = ["--std=2008"]
++BUILD_ARGS = ["--std=2008"] if SIM == "nvc" else ["--std=08", "-O2"]
+ 
+ # The cocotb runner passes sys.path to the simulator as PYTHONPATH; make the
+ # helper modules in sim/ importable from the tests.
+-if str(SIM_DIR) not in sys.path:
+-    sys.path.insert(0, str(SIM_DIR))
++for _d in (SIM_DIR, SIM_DIR / "tests"):
++    if str(_d) not in sys.path:
++        sys.path.insert(0, str(_d))
+ 
+ 
+ def build():
+-    runner = get_runner("nvc")
++    runner = get_runner(SIM)
+     sources = [RTL_DIR / s for s in RTL_SOURCES] + [SIM_DIR / s for s in TB_SOURCES]
+     runner.build(
+         sources=sources,
+@@ -54,7 +62,8 @@ def test(runner, test_module, testcase=None):
+         hdl_toplevel=TOPLEVEL,
+         test_module=test_module,
+         testcase=testcase,
+-        test_dir=SIM_DIR / "tests",
++        # The compiled GHDL back ends want to start where the program is.
++        test_dir=SIM_DIR / "tests" if SIM == "nvc" else BUILD_DIR,
+         build_dir=BUILD_DIR,
+         parameters={"CAPTURE_DIR": str(capture_dir),
+                     # VRAM timing of a slower memory (tb/v9990_tb.vhd), e.g.
+@@ -69,7 +78,8 @@ def test(runner, test_module, testcase=None):
+                     "VRAM_SLOT": int(os.environ.get("V9990_VRAM_SLOT", "0"))},
+         extra_env={"V9990_CAPTURE_DIR": str(capture_dir)},
+         # The IEEE packages warn about 'U' operands before reset.
+-        test_args=["--ieee-warnings=off"],
++        test_args=["--ieee-warnings=off"] if SIM == "nvc" else ["--std=08", f"--workdir={BUILD_DIR}"],
++        plusargs=[] if SIM == "nvc" else ["--ieee-asserts=disable"],
+         results_xml=str(BUILD_DIR / f"results_{test_module}.xml"),
+         log_file=BUILD_DIR / f"{test_module}.log",
+     )
+diff --git a/sim/tests/test_v9990_timing.py b/sim/tests/test_v9990_timing.py
+index 94eea8c..5d2d846 100644
+--- a/sim/tests/test_v9990_timing.py
++++ b/sim/tests/test_v9990_timing.py
+@@ -3,7 +3,7 @@ status VR / HR / EO, the vertical and line interrupts, border color.
+ Expected values from v9990_model.geometry / hint_position (openMSX)."""
+ 
+ import cocotb
+-from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge
++from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer
+ 
+ import v9990_model as vm
+ from v9990_driver import V9990
+@@ -197,6 +197,41 @@ async def line_interrupt(dut):
+         # The flag is registered twice (raster, P#6) before INT.
+         assert y == exp[0] and 0 <= x - exp[1] <= 3, f"HI {r10},{r11},{r12} MCS {mcs}: line {y} clock {x}, expected {exp}"
+         await set_regs(v, 9, [0x00])
++    # Overscan (B2: counted from the first line of the normal display), the
++    # last line it comes on and the first it never does (measured on a real
++    # V9990, openMSX doc/internal/v9990-overscan-hirq and v9990-hirq).
++    for r6, mcs, r7, il in ((0x90, 1, 0x00, 0), (0x90, 1, 0x00, 215), (0x90, 1, 0x00, 216), (0x90, 1, 0x08, 100),
++                            (0x90, 1, 0x08, 214), (0x90, 0, 0x00, 229), (0x90, 0, 0x00, 230),
++                            (0x00, 0, 0x08, 253), (0x00, 0, 0x08, 254)):
++        regs = [0] * 64
++        regs[6], regs[7], regs[10] = r6, r7, il
++        await v.write_port(P + 7, mcs)
++        await set_regs(v, 6, [r6, r7])
++        await set_regs(v, 9, [0x02, il, 0, 0])
++        await wait_frame(dut)
++        await wait_frame(dut)
++        await v.write_port(P + 6, 0x07)
++        exp = vm.hint_position(regs, bool(mcs), bool(r7))
++        r = dut.inst_core.inst_raster
++        got = None
++        while True:                                 # one whole frame
++            await RisingEdge(dut.clk_o)
++            await ReadOnly()
++            if r.irq_h_o.value == 1:
++                assert got is None, f"HI twice in a frame, R#6 {r6:02x} IL {il}"
++                got = await position(dut)
++            if r.frame_o.value == 1:
++                break
++        await Timer(1, "ns")                        # (GHDL only stops, after a failure, from a timer)
++        if exp is None or got is None:
++            assert got == exp, f"HI R#6 {r6:02x} MCS {mcs} R#7 {r7:02x} IL {il}: {got}, expected {exp}"
++        else:
++            assert got[0] == exp[0] and 0 <= got[1] - exp[1] <= 3, \
++                f"HI R#6 {r6:02x} MCS {mcs} R#7 {r7:02x} IL {il}: {got}, expected {exp}"
++    await set_regs(v, 6, [0x00, 0x00])
++    await set_regs(v, 9, [0x00])
++    await v.write_port(P + 7, 0x00)
++    await wait_frame(dut)
+     # Every line (R#11 bit 7).
+     await set_regs(v, 9, [0x02, 0, 0x80, 1])
+     await v.write_port(P + 7, 0x00)
+diff --git a/sim/v9990_cmd.py b/sim/v9990_cmd.py
+index b9d3582..5e6b6b3 100644
+--- a/sim/v9990_cmd.py
++++ b/sim/v9990_cmd.py
+@@ -4,8 +4,14 @@ A port of openMSX V9990CmdEngine (src/video/v9990, git master) without its
+ timing: block commands run to the end at once (like openMSX with
+ "cmdtiming broken"); the commands that move data through P#2 (LMMC, LMCM,
+ CMMC, POINT) advance with each transfer.  The VRAM is physical (see
+-v9990_model).  Like openMSX, CMMK and ADVN do nothing and PSET does not
+-move DX / DY.
++v9990_model).
++
++It follows the openMSX of December 2026, whose authors measured a real V9990
++(doc/internal/v9990-cmdend and v9990-p1-wm there): the registers a command
++leaves behind, BD and BX, NX 0 = 4096, the first step of LINE, and in P1 the
++16-bit data output register, the color of LMMV and the last byte of LMCM.
++LMCM in 16 bpp, which openMSX does not do, moves the low byte of each pixel
++first, like LMMC and POINT.
+ 
+ Integer types follow openMSX: the coordinates and counters are 16 bits.
+ """
+@@ -110,13 +116,18 @@ class CmdEngine:
+         self.ARG = self.LOG = self.WM = self.fg = self.bg = 0
+         self.CMD = 0
+         self.status = 0
+-        self.border_x = 0
+         self.data = self.partial = self.bits_left = 0
+         self.end_after_read = False
+         self.ASX = self.ADX = self.ANX = self.ANY = 0
+         self.src_addr = self.dst_addr = self.nb_bytes = 0
+         self.mode = Mode("P1")
+         self.width = 256
++        self.latch = 0                      # P1: the 16-bit data output register
++
++    @property
++    def border_x(self):
++        """R#53-R#54 read SX, which a SRCH leaves where it stopped."""
++        return self.SX & 0x7FF
+ 
+     # -- VRAM helpers ---------------------------------------------------------
+ 
+@@ -133,7 +144,7 @@ class CmdEngine:
+         self.vram[transform_bx(a & 0x7FFFF)] = v & 0xFF
+ 
+     def wnx(self):
+-        return self.NX or 2048
++        return self.NX or 4096
+ 
+     def wny(self):
+         return self.NY or 4096
+@@ -149,8 +160,12 @@ class CmdEngine:
+         m = self.mode
+         if newsrc_is_color:
+             src = (color >> 8) & 0xFF if a & 0x40000 else color & 0xFF
++        elif m.name == "P1":
++            src &= m.shift_mask(x)
+         dst = self.rd(a)
+         new = log_op(self.LOG, src, dst, m.bpp)
++        if m.name == "P1":
++            return self._p1_write(a, m.shift_mask(x), new)
+         mask1 = (self.WM >> 8) & 0xFF if a & 0x40000 else self.WM & 0xFF
+         if m.bpp == 2:
+             mask2 = mask1 & (0xC0 >> (2 * (x & 3)))
+@@ -160,6 +175,21 @@ class CmdEngine:
+             mask2 = mask1
+         self.wr(a, (dst & ~mask2) | (new & mask2))
+ 
++    def _p1_write(self, a, field, new):
++        """A P1 write goes out on the data bus of both VRAM chips (layers A
++        and B) at the same address: the engine loads only the lane of its
++        layer, the other one keeps what an earlier write left there.  Both
++        are written through WM and the pixel's field, unless WM masks the
++        pixel out on its own layer."""
++        lane = 8 if a & 0x40000 else 0
++        self.latch = (self.latch & ~(0xFF << lane)) | (new << lane)
++        if not (self.WM >> lane) & field:
++            return
++        for sh in (0, 8):
++            mask = (self.WM >> sh) & field
++            b = (a & 0x3FFFF) | (0x40000 if sh else 0)
++            self.wr(b, (self.rd(b) & ~mask) | ((self.latch >> sh) & mask))
++
+     def _pset16(self, a, src):
+         dst = self.rd(a) + 256 * self.rd(a + 0x40000)
+         if self.LOG & 0x10 and src == 0:
+@@ -188,6 +218,35 @@ class CmdEngine:
+         else:
+             self._pset_byte(a, x, 0, True, color)
+ 
++    # -- What a command leaves in the registers --------------------------------
++    # The engine counts with the registers: NY is the row counter, which every
++    # command but LINE decrements once more at the end; SX is the X counter of
++    # the commands that read no source, DX that of those that do not draw, and
++    # both end at 0.
++
++    def end_dec_ny(self):
++        self.NY = (self.NY - 1) & 0xFFF
++
++    def end_rect(self):
++        op = self.CMD >> 4
++        if op in (1, 2, 5):                             # LMMC, LMMV, CMMC
++            self.SX = 0
++        elif op == 3:                                   # LMCM
++            self.DX = 0
++        self.NY = 0xFFF
++
++    def end_srch(self):
++        self.SX = self.ASX & 0x7FF
++        self.DX = 0
++        self.end_dec_ny()
++
++    def advance_pointer(self):
++        """PSET, ADVN: AYE (R#52 bit 2) steps DY, back with AYM (bit 3)."""
++        if self.CMD & 0x04:
++            self.DY = (self.DY + (-1 if self.CMD & 0x08 else 1)) & 0xFFF
++        self.SX = 0
++        self.end_dec_ny()
++
+     def ready(self):
+         self.CMD = 0
+         self.status &= ~(CE | TR)
+@@ -233,8 +292,10 @@ class CmdEngine:
+             self.WM = (self.WM & 0x00FF) | (v << 8)
+         elif r == 16:
+             self.fg = (self.fg & 0xFF00) | v
++            self.status &= ~BD
+         elif r == 17:
+             self.fg = (self.fg & 0x00FF) | (v << 8)
++            self.status &= ~BD
+         elif r == 18:
+             self.bg = (self.bg & 0xFF00) | v
+         elif r == 19:
+@@ -275,6 +336,7 @@ class CmdEngine:
+         op = self.CMD >> 4
+         m = self.mode
+         if op == 0:                                     # STOP
++            self.end_dec_ny()
+             self.ready()
+         elif op in (1, 5):                              # LMMC, CMMC
+             self.ANX, self.ANY = self.wnx(), self.wny()
+@@ -289,7 +351,13 @@ class CmdEngine:
+             self.end_after_read = False
+             if m.bpp == 16:
+                 self.bits_left = 0
+-        elif op in (6, 15):                             # CMMK, ADVN: not implemented
++        elif op == 6:                                   # CMMK: no kanji ROM
++            dy = M16 if self.ARG & DIY else 1
++            self.DY = (self.DY + self.wny() * dy) & 0xFFF
++            self.end_rect()
++            self.ready()
++        elif op == 15:                                  # ADVN
++            self.advance_pointer()
+             self.ready()
+         elif op in (7, 8):                              # CMMM, BMXL
+             self.src_addr = (self.SX & 0xFF) + ((self.SY & 0x7FF) << 8)
+@@ -309,14 +377,17 @@ class CmdEngine:
+                 self.dst_addr >>= 1
+                 self.nb_bytes >>= 1
+         elif op == 11:                                  # LINE
+-            # C++ uint16_t((NX - 1) / 2): int division, -1 / 2 = 0.
+-            self.ASX = (self.NX - 1) // 2 if self.NX else 0
++            self.ASX = max(self.NX, 2) // 2 - 1
+             self.ADX = self.DX
+             self.ANX = 0
+         elif op == 12:                                  # SRCH
+             self.ASX = self.SX
+         elif op == 13:                                  # POINT
+             d = self.point(self.SX, self.SY)
++            self.SY = (self.SY + (-1 if self.ARG & DIY else 1)) & 0xFFF
++            self.DX = 0
++            self.NY = (self.NY - 1) & 0xFFF
++            self.end_dec_ny()
+             if m.bpp != 16:
+                 self.data = d & 0xFF
+                 self.end_after_read = True
+@@ -327,6 +398,7 @@ class CmdEngine:
+             self.status |= TR
+         elif op == 14:                                  # PSET
+             self.pset_color(self.DX, self.DY, self.fg)
++            self.advance_pointer()
+             self.ready()
+ 
+     def _step_x(self, attr):
+@@ -339,8 +411,11 @@ class CmdEngine:
+             setattr(self, attr, u16(getattr(self, attr) - u16(self.NX * dx)))
+             ya = "DY" if attr == "DX" else "SY"
+             setattr(self, ya, u16(getattr(self, ya) + dy))
++            if self.CMD >> 4 == 2:                      # LMMV steps SY too
++                self.SY = u16(self.SY + dy)
+             self.ANY = u16(self.ANY - 1)
+             if self.ANY == 0:
++                self.end_rect()
+                 return True
+             self.ANX = self.wnx()
+         return False
+@@ -378,12 +453,15 @@ class CmdEngine:
+                     self.DY = u16(self.DY + dy)
+                     self.ANY = u16(self.ANY - 1)
+                     if self.ANY == 0:
++                        self.end_rect()
+                         self.ready()
+                     else:
+-                        self.ANX = self.NX           # (openMSX: not wrapped here)
++                        self.ANX = self.wnx()
+         elif op == 2:                                   # LMMV
++            # P1: FC bits 7-0 in either layer.
++            color = (self.fg & 0xFF) * 0x0101 if m.name == "P1" else self.fg
+             while True:
+-                self.pset_color(self.DX, self.DY, self.fg)
++                self.pset_color(self.DX, self.DY, color)
+                 if self._step_x("DX"):
+                     self.ready()
+                     return
+@@ -394,15 +472,22 @@ class CmdEngine:
+             if m.bpp == 16 and self.bits_left:
+                 self.bits_left = 0
+                 self.data = self.partial
++                self.end_after_read = self.ANY == 0
+                 return
+             d = 0
+-            # 16 bpp: PIXELS_PER_BYTE is 0 in openMSX, nothing is read (and
+-            # the command does not end); kept as is.
+-            for i in range(m.ppb):
++            for i in range(m.ppb or 1):
+                 if self.ANY == 0:
+                     break
+                 src = self.point(self.SX, self.SY)
+-                d |= m.shift(src, self.SX, i) & m.shift_mask(i)
++                if m.name == "P1":
++                    # The first pixel loads the whole byte (nibbles swapped if
++                    # needed), the second one replaces its own nibble.
++                    rot = ((src << 4) | (src >> 4)) & 0xFF if (self.SX ^ i) & 1 else src
++                    d = rot if i == 0 else (d & ~m.shift_mask(i)) | (rot & m.shift_mask(i))
++                elif m.bpp == 16:
++                    d = src
++                else:
++                    d |= m.shift(src, self.SX, i) & m.shift_mask(i)
+                 self.SX = u16(self.SX + dx)
+                 self.ANX = u16(self.ANX - 1)
+                 if self.ANX == 0:
+@@ -410,7 +495,8 @@ class CmdEngine:
+                     self.SY = u16(self.SY + dy)
+                     self.ANY = u16(self.ANY - 1)
+                     if self.ANY == 0:
+-                        self.end_after_read = True
++                        self.end_rect()
++                        self.end_after_read = m.bpp != 16
+                     else:
+                         self.ANX = self.wnx()
+             if m.bpp == 16:
+@@ -433,6 +519,7 @@ class CmdEngine:
+                     self.SY = u16(self.SY + dy)
+                     self.ANY = u16(self.ANY - 1)
+                     if self.ANY == 0:
++                        self.end_rect()
+                         self.ready()
+                         return
+                     self.ANX = self.wnx()
+@@ -521,6 +608,9 @@ class CmdEngine:
+                     self.dst_addr = (self.dst_addr + 1) & 0x7FFFF
+                 self.nb_bytes -= 1
+                 if self.nb_bytes == 0:
++                    self.SY = (self.SY + self.NY) & 0xFFF
++                    self.DY = (self.DY + self.NY) & 0xFFF
++                    self.end_rect()
+                     self.ready()
+                     return
+         elif op == 11:                                  # LINE
+@@ -541,6 +631,7 @@ class CmdEngine:
+                 end = self.ANX == self.NX or (self.ADX & self.width)
+                 self.ANX = u16(self.ANX + 1)
+                 if end:
++                    self.SX = 0
+                     self.ready()
+                     return
+         elif op == 12:                                  # SRCH
+@@ -555,14 +646,14 @@ class CmdEngine:
+                     mask2 = m.shift((1 << m.bpp) - 1, 3, self.ASX)
+                 if ((value & mask2) == (col & mask2)) != bool(self.ARG & NEQ):
+                     self.status |= BD
++                    self.end_srch()
+                     self.ready()
+-                    self.border_x = self.ASX
+                     return
+                 self.ASX = u16(self.ASX + dx)
+                 if self.ASX & self.width:
+                     self.status &= ~BD
++                    self.end_srch()
+                     self.ready()
+-                    self.border_x = self.ASX
+                     return
+         elif op == 13:                                  # POINT (16 bpp: 2nd byte)
+             if self.status & TR:
+diff --git a/sim/v9990_driver.py b/sim/v9990_driver.py
+index 7000ea4..308feed 100644
+--- a/sim/v9990_driver.py
++++ b/sim/v9990_driver.py
+@@ -4,6 +4,8 @@ The host bus is synchronous to the 42.95 MHz core clock: req held with
+ wrt / adr / dbo until ack, dbi read with ack.
+ """
+ 
++import os
++
+ from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer
+ 
+ # Clocks between two accesses: like the openMSX oracle program (LD A,n;
+@@ -17,7 +19,8 @@ class V9990:
+     def __init__(self, dut):
+         self.dut = dut
+         self.clk = dut.clk_o
+-        self.gap = GAP                      # clocks between host accesses (a real CPU: ~16-60)
++        # Clocks between host accesses (a real CPU: ~16-60).
++        self.gap = int(os.environ.get("V9990_GAP", GAP))
+ 
+     async def reset(self):
+         dut = self.dut
+@@ -77,7 +80,7 @@ class V9990:
+                 reads.append(await self.read_port(op[1]))
+             elif op[0] == "poll":
+                 _, port, mask, val = op
+-                for _ in range(3000):
++                for _ in range(3000 * max(1, GAP // self.gap)):
+                     if (await self.read_port(port)) & mask == val:
+                         break
+                 else:
+diff --git a/sim/v9990_model.py b/sim/v9990_model.py
+index 25d3a76..b5fc57a 100644
+--- a/sim/v9990_model.py
++++ b/sim/v9990_model.py
+@@ -253,9 +253,18 @@ def geometry(regs, mcs=False, pal=False):
+ 
+ 
+ def hint_position(regs, mcs=False, pal=False):
+-    """Line interrupt: (line, clock) of the first one in the frame."""
++    """Line interrupt: (line, clock) of the first one in the frame, None if
++    it never comes."""
+     top = geometry(regs, mcs, pal)[2]
+     line = regs[10] + 256 * (regs[11] & 3) + top
++    if not high_scan(regs, mcs):
++        # Measured (openMSX, doc/internal/v9990-hirq, v9990-overscan-hirq):
++        # the overscan modes count from the first line of the normal display
++        # too, and in the last 4 lines of the frame it never comes.
++        if is_overscan(regs, mcs):
++            line += 41 if pal else 14
++        if line >= (313 if pal else 262) - 4:
++            return None
+     off = (regs[12] & 0x0F) * 64 * (3 if mcs else 2)
+     n = line_clocks(regs, mcs)
+     return line + off // n, off % n
+@@ -297,7 +306,8 @@ def color_mode(regs):
+         return "BP4"
+     depth = regs[6] & 3
+     if depth == 2:
+-        return ("BP6", "BD8", "BYJK", "BYUV")[regs[13] >> 6]
++        # Bit 5 (YAE): YJK / YUV mixed with palette pixels.
++        return ("BP6", "BP6", "BD8", "BD8", "BYJK", "BYJKP", "BYUV", "BYUVP")[regs[13] >> 5]
+     return ("BP2", "BP4", None, "BD16")[depth]
+ 
+ 
+@@ -359,7 +369,7 @@ class Bitmap:
+         n, w, rd, cm = self.pixels, self.width, self.rd, self.cmode
+         out = []
+         off = self.regs[13] & 0x0F
+-        if cm in ("BYJK", "BYUV"):
++        if cm.startswith("BY"):
+             a = (x & ~3) + y * w
+             first = x & 3
+             while len(out) < n:
+@@ -368,9 +378,12 @@ class Bitmap:
+                 u = (d[2] & 7) + ((d[3] & 3) << 3) - ((d[3] & 4) << 3)
+                 v = (d[0] & 7) + ((d[1] & 3) << 3) - ((d[1] & 4) << 3)
+                 for i in range(first, 4):
++                    if cm.endswith("P") and d[i] & 0x08:
++                        out.append(("p", d[i] >> 4))
++                        continue
+                     yy = (d[i] & 0xF8) >> 3
+                     r, g, b = _clamp(yy + u), _clamp((5 * yy - 2 * u - v) // 4), _clamp(yy + v)
+-                    if cm == "BYJK":
++                    if cm.startswith("BYJK"):
+                         g, b = b, g
+                     out.append(("d", (g << 10) | (r << 5) | b))
+                 first = 0
+@@ -517,6 +530,10 @@ class Pattern:
+             info = []
+             for i in range(256):
+                 (ca, _), (cb, _) = a[i], b[i]
++                if regs[22] & 0x80:         # SDA, SDB: layer A / B off
++                    ca = 0
++                if regs[22] & 0x40:
++                    cb = 0
+                 if i < prio_x:      # B behind A
+                     back, front = (cb, pal_b), (ca, pal_a)
+                 else:               # A behind B
+@@ -526,7 +543,9 @@ class Pattern:
+                     c = front[1] + front[0]
+                 idx.append(c)
+                 info.append(1 if front[0] else 0)
+-        if not regs[8] & 0x40:
++        # One layer off takes the sprites with it, both off do not (measured,
++        # openMSX doc/internal/v9990-sdasdb).
++        if not regs[8] & 0x40 and (self.p2 or regs[22] & 0xC0 not in (0x40, 0x80)):
+             self._sprites(idx, info, display_y)
+         return [pal_rgb(pal, i & 63) for i in idx]
+ 
+diff --git a/sim/v9990_oracle.py b/sim/v9990_oracle.py
+index 98daa39..2a3f5d3 100644
+--- a/sim/v9990_oracle.py
++++ b/sim/v9990_oracle.py
+@@ -8,6 +8,7 @@ the V9990 registers, palette and VRAM are dumped through the debugger.
+     reads, vram, regs, palette = run_io([("out", 0x64, 0), ("in", 0x63)])
+ """
+ 
++import os
+ import subprocess
+ import tempfile
+ from pathlib import Path
+@@ -16,6 +17,19 @@ from openmsx_host import HOST, IMAGE, PROG_ADDR, READS_ADDR, REMOTE_DIR, z80_pro
+ 
+ DEVICE = "Sunrise GFX9000"
+ 
++# V9990_OPENMSX_BIN: an openMSX on this machine (with its environment and a
++# display set up) instead of the Docker image on V9990_OPENMSX_HOST.
++LOCAL = os.environ.get("V9990_OPENMSX_BIN")
++
++
++def _run_local(workdir, machine="C-BIOS_MSX2"):
++    machine = os.environ.get("V9990_OPENMSX_MACHINE", machine)
++    tcl = workdir / "run.tcl"
++    tcl.write_text(tcl.read_text().replace("/work/", f"{workdir}/").replace("throttle on", "throttle off"))
++    with open(workdir / "openmsx.log", "wb") as log:
++        subprocess.run([LOCAL, "-machine", machine, "-ext", "gfx9000", "-script", str(tcl)],
++                       stdout=log, stderr=log, timeout=300)
++
+ 
+ def run_io(ops, machine="C-BIOS_MSX2"):
+     """Run a sequence of port accesses (ports 60h-6Fh) in openMSX.
+@@ -48,15 +62,18 @@ def run_io(ops, machine="C-BIOS_MSX2"):
+         workdir = Path(tmp)
+         (workdir / "run.tcl").write_text("\n".join(tcl) + "\n")
+         (workdir / "prog.bin").write_bytes(code)
+-        remote = f"{REMOTE_DIR}/run9990"
+-        subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, f"rm -rf {remote} && mkdir -p {remote}"], check=True)
+-        subprocess.run(["scp", "-q", f"{workdir}/run.tcl", f"{workdir}/prog.bin", f"{HOST}:{remote}/"], check=True)
+-        cmd = (f"cd {remote} && docker run --rm -v $PWD:/work {IMAGE} sh -c "
+-               f"'xvfb-run -a -s \"-screen 0 1024x768x24\" timeout 300 "
+-               f"openmsx -machine {machine} -ext gfx9000 -script /work/run.tcl >/work/openmsx.log 2>&1'")
+-        subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, cmd], check=True)
+-        for f in ("reads.bin", "regs.bin", "palette.bin", "vram.bin"):
+-            subprocess.run(["scp", "-q", f"{HOST}:{remote}/{f}", f"{workdir}/"], check=True)
++        if LOCAL:
++            _run_local(workdir, machine)
++        else:
++            remote = f"{REMOTE_DIR}/run9990"
++            subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, f"rm -rf {remote} && mkdir -p {remote}"], check=True)
++            subprocess.run(["scp", "-q", f"{workdir}/run.tcl", f"{workdir}/prog.bin", f"{HOST}:{remote}/"], check=True)
++            cmd = (f"cd {remote} && docker run --rm -v $PWD:/work {IMAGE} sh -c "
++                   f"'xvfb-run -a -s \"-screen 0 1024x768x24\" timeout 300 "
++                   f"openmsx -machine {machine} -ext gfx9000 -script /work/run.tcl >/work/openmsx.log 2>&1'")
++            subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, cmd], check=True)
++            for f in ("reads.bin", "regs.bin", "palette.bin", "vram.bin"):
++                subprocess.run(["scp", "-q", f"{HOST}:{remote}/{f}", f"{workdir}/"], check=True)
+         reads = list((workdir / "reads.bin").read_bytes()[:n_reads])
+         regs = list((workdir / "regs.bin").read_bytes())
+         palette = (workdir / "palette.bin").read_bytes()
+@@ -121,14 +138,17 @@ def run_scenes(scenes):
+         tcl.append(f"proc scene{len(scenes)} {{}} {{ exit }}")
+         tcl.append("after time 2 { scene0 }")
+         (workdir / "run.tcl").write_text("\n".join(tcl) + "\n")
+-        remote = f"{REMOTE_DIR}/run9990"
+-        subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, f"rm -rf {remote} && mkdir -p {remote}"], check=True)
+-        subprocess.run(["scp", "-q", "-r", f"{workdir}/.", f"{HOST}:{remote}/"], check=True)
+-        cmd = (f"cd {remote} && docker run --rm -v $PWD:/work {IMAGE} sh -c "
+-               f"'xvfb-run -a -s \"-screen 0 1024x768x24\" timeout 600 "
+-               f"openmsx -machine C-BIOS_MSX2 -ext gfx9000 -script /work/run.tcl >/work/openmsx.log 2>&1'")
+-        subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, cmd], check=True)
+-        subprocess.run(["scp", "-q", f"{HOST}:{remote}/*.png", f"{workdir}/"], check=True)
++        if LOCAL:
++            _run_local(workdir)
++        else:
++            remote = f"{REMOTE_DIR}/run9990"
++            subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, f"rm -rf {remote} && mkdir -p {remote}"], check=True)
++            subprocess.run(["scp", "-q", "-r", f"{workdir}/.", f"{HOST}:{remote}/"], check=True)
++            cmd = (f"cd {remote} && docker run --rm -v $PWD:/work {IMAGE} sh -c "
++                   f"'xvfb-run -a -s \"-screen 0 1024x768x24\" timeout 600 "
++                   f"openmsx -machine C-BIOS_MSX2 -ext gfx9000 -script /work/run.tcl >/work/openmsx.log 2>&1'")
++            subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, cmd], check=True)
++            subprocess.run(["scp", "-q", f"{HOST}:{remote}/*.png", f"{workdir}/"], check=True)
+         shots = {}
+         for s in scenes:
+             png = next(workdir.glob(f"{s.name}__*.png"))
+diff --git a/sim/v9990_scenes.py b/sim/v9990_scenes.py
+index fc59f81..a35d1a2 100644
+--- a/sim/v9990_scenes.py
++++ b/sim/v9990_scenes.py
+@@ -62,6 +62,9 @@ SCENES = {
+     "b1_bd16": lambda: bitmap("b1_bd16", 0x83, 0x00, seed=5),
+     "b1_yjk": lambda: bitmap("b1_yjk", 0x82, 0x80, seed=6),
+     "b1_yuv": lambda: bitmap("b1_yuv", 0x82, 0xC0, seed=8),
++    "b1_yjkp": lambda: bitmap("b1_yjkp", 0x82, 0xA0, seed=13),
++    "b1_yuvp": lambda: bitmap("b1_yuvp", 0x82, 0xE5, seed=14, r19=2),
++    "b1_bd8_yae": lambda: bitmap("b1_bd8_yae", 0x82, 0x60, seed=15),
+     "b3_scroll": lambda: bitmap("b3_scroll", 0x99, 0x08, seed=9, r17=0x2C, r18=0x81, r19=5, r20=0x47),
+     "b1_roll": lambda: bitmap("b1_roll", 0x81, 0x00, seed=10, r17=0xF0, r18=0x40, r19=3, r20=0x02),
+     "b7_bp4": lambda: bitmap("b7_bp4", 0xA5, 0x04, seed=11),
+@@ -125,5 +128,10 @@ SCENES.update({
+         [(k, 60 + (k % 3), 12 * k - 8, k, 0x40 if k % 2 else 0x00) for k in range(20)]
+         + [(30, 100, 50, 7, 0x10), (31, 101, 60, 8, 0x10)]
+         + [(32 + k, 100, 14 * k - 16, 9 + k, 0x80) for k in range(16)]),
++    # R#22 bits 7, 6 (SDA, SDB): layer A, layer B, both off.
++    "p1_sda": lambda: sprites("p1_sda", 0x00, 45, 0x02, _sprite_list(46, 40, 256), r22=0x80, r21=0x31),
++    "p1_sdb": lambda: sprites("p1_sdb", 0x00, 47, 0x02, _sprite_list(48, 40, 256), r22=0x40, r17=0x15),
++    "p1_sdab": lambda: sprites("p1_sdab", 0x00, 49, 0x02, _sprite_list(50, 40, 256), r22=0xC0),
++    "p2_sdab": lambda: sprites("p2_sdab", 0x40, 51, 0x05, _sprite_list(52, 40, 512), r22=0xC0),
+     "p2_sprites": lambda: sprites("p2_sprites", 0x40, 43, 0x05, _sprite_list(44, 40, 512)),
+ })
+diff --git a/sim/v9990_sequences.py b/sim/v9990_sequences.py
+index 8d5c7b7..2de02fe 100644
+--- a/sim/v9990_sequences.py
++++ b/sim/v9990_sequences.py
+@@ -130,6 +130,7 @@ SEQUENCES = {
+ 
+ # -- Command engine ------------------------------------------------------------
+ 
++import os as _os
+ import random as _random
+ 
+ STOP, LMMC, LMMV, LMCM, LMMM, CMMC, CMMK, CMMM, BMXL, BMLX, BMLL, LINE, SRCH, POINT, PSET, ADVN = range(16)
+@@ -176,7 +177,7 @@ def seq_cmd(mode, seed=1):
+     # A varied background for the logical operations: stripes of colors
+     # (LMMV), crossed by an XOR.
+     for k in range(6):
+-        ops += cmd(LMMV, dx=0, dy=20 + 20 * k, nx=0, ny=20, fc=rnd.randrange(65536)) + WAIT_CE
++        ops += cmd(LMMV, dx=0, dy=20 + 20 * k, nx=512, ny=20, fc=rnd.randrange(65536)) + WAIT_CE
+     ops += cmd(LMMV, dx=7, dy=10, nx=150, ny=120, log=0x06, fc=rnd.randrange(65536)) + WAIT_CE
+     # Block commands, both directions, logical operations with TP, masks.
+     ops += cmd(LMMV, dx=13, dy=20, nx=9, ny=4, fc=fc) + WAIT_CE
+@@ -233,7 +234,7 @@ def seq_cmd_edge(mode, seed=7):
+     ops = set_regs(6, [r6]) + set_regs(13, [r13]) + MODE_DELAY
+     ops += _fill(seed, 0, 768)
+     for k in range(4):
+-        ops += cmd(LMMV, dx=0, dy=40 + 10 * k, nx=0, ny=10, fc=rnd.randrange(65536)) + WAIT_CE
++        ops += cmd(LMMV, dx=0, dy=40 + 10 * k, nx=512, ny=10, fc=rnd.randrange(65536)) + WAIT_CE
+     data = [rnd.randrange(256) for _ in range(40)]
+     n16 = mode == "b16"
+     # Bytes the commands take: pixels / pixels per byte, rounded up (per
+@@ -261,3 +262,130 @@ def seq_cmd_edge(mode, seed=7):
+ 
+ 
+ SEQUENCES_CMD.update({f"edge_{m}": (lambda m=m: seq_cmd_edge(m, seed=sum(m.encode()) + 1)) for m in ("p1", "p2", "b2", "b8", "b16")})
++
++
++# -- What a command leaves behind ----------------------------------------------
++
++KEYS = ("sx", "sy", "dx", "dy", "nx", "ny", "arg", "log", "wm", "fc", "bc")
++_REG16 = {"sx": 32, "sy": 34, "dx": 36, "dy": 38, "nx": 40, "ny": 42, "wm": 46, "fc": 48, "bc": 50}
++
++
++def cmd_part(op, **kw):
++    """Write only the parameters given, then R#52 (op is its whole value):
++    the command takes the others as the one before left them."""
++    ops = []
++    for k, v in kw.items():
++        if k in _REG16:
++            ops += set_regs(_REG16[k], [v & 0xFF, v >> 8])
++        else:
++            ops += set_regs({"arg": 44, "log": 45}[k], [v])
++    return ops + set_regs(52, [op])
++
++
++def _bx():
++    return sel(53) + reads(RDATA, 2) + reads(STAT, 1)
++
++
++def end_commands(mode, seed, n):
++    """n commands of random kinds and parameters, one op list each.  NX and
++    NY are always written (NY is left at FFFh); the others only now and then,
++    so that most commands start from what the one before left."""
++    rnd = _random.Random(seed)
++    ppb = {"b2": 4, "b8": 1, "b16": 0}.get(mode, 2)
++    xmax = {"p1": 256, "b2": 256}.get(mode, 512)
++    out = []
++    kinds = [LMMC, LMMV, LMCM, LMMM, CMMC, CMMK, CMMM, BMXL, BMLX, BMLL, LINE, SRCH, POINT, PSET, ADVN, STOP]
++    order = []
++    for k in range(n):
++        if not order:
++            order = kinds[:]
++            rnd.shuffle(order)
++        op = order.pop()
++        nx, ny = rnd.randrange(1, 20), rnd.randrange(1, 6)
++        p = {}
++        for key, val in (("sx", rnd.randrange(xmax)), ("sy", rnd.randrange(200)),
++                         ("dx", rnd.randrange(xmax) + (512 * rnd.randrange(2) if mode == "p1" else 0)),
++                         ("dy", rnd.randrange(200)), ("arg", rnd.randrange(16)),
++                         ("log", rnd.choice((0x0C, 0x0C, 0x1C, 0x06, 0x13))),
++                         ("wm", rnd.choice((0xFFFF, 0xFFFF, 0x00FF, 0xFF00, rnd.randrange(65536)))),
++                         ("fc", rnd.randrange(65536)), ("bc", rnd.randrange(65536))):
++            if k == 0 or rnd.random() < 0.3:
++                p[key] = val
++        p["nx"], p["ny"] = nx, ny
++        code = op << 4
++        if op in (PSET, ADVN):
++            code |= rnd.randrange(16)
++        ops = cmd_part(code, **p)
++        data = [rnd.randrange(256) for _ in range(256)]
++        if op == LMMC:
++            ops.append(("tr_out_p", CMD, STAT, data[:2 * nx * ny if ppb == 0 else -(-nx * ny // ppb)]))
++        elif op == CMMC:
++            ops.append(("tr_out_p", CMD, STAT, data[:-(-nx * ny // 8)]))
++        elif op == LMCM:
++            if mode == "b16":                       # not in openMSX, see lmcm16
++                ops = cmd_part(STOP << 4, **p)
++            else:
++                ops.append(("tr_in_p", CMD, STAT, -(-nx * ny // ppb)))
++        elif op == POINT:
++            ops.append(("tr_in_p", CMD, STAT, 2 if ppb == 0 else 1))
++        out.append(ops + WAIT_CE + _bx())
++    return out
++
++
++def seq_end(mode, seed, n=32):
++    r6, r13 = CMD_MODES[mode]
++    ops = set_regs(6, [r6]) + set_regs(13, [r13]) + MODE_DELAY + _fill(seed, 0, 512)
++    ops += cmd(LMMV, dx=0, dy=0, nx=300, ny=20, fc=0x9A35) + WAIT_CE
++    for c in end_commands(mode, seed, n):
++        ops += c
++    return ops
++
++
++def seq_measured():
++    """The findings of openMSX's doc/internal/v9990-cmdend and v9990-p1-wm
++    one by one, in P1."""
++    ops = set_regs(6, [0]) + set_regs(13, [0]) + MODE_DELAY + _fill(3, 0, 1024)
++    p = dict(sx=0, sy=0, dx=0, dy=0, arg=0, log=0x0C, wm=0xFFFF, bc=0)
++    # Layer B drawn with FC bits 7-0; the stale lane in the other layer.
++    ops += cmd(LMMV, dx=0, dy=40, nx=8, ny=2, fc=0x5511) + WAIT_CE
++    ops += cmd(LMMV, dx=512, dy=60, nx=8, ny=2, fc=0x7722) + WAIT_CE
++    ops += cmd(LMMV, dx=0, dy=60, nx=8, ny=1, fc=0x0033, wm=0x00FF) + WAIT_CE
++    ops += cmd(LMMV, dx=512, dy=60, nx=8, ny=1, fc=0x0044, wm=0x00FF) + WAIT_CE     # nothing written
++    ops += cmd(LMMM, sx=3, sy=1, dx=512 + 6, dy=64, nx=5, ny=2) + WAIT_CE
++    # NX 0: 4096 pixels a row, both layers.
++    ops += cmd(LMMV, dx=0, dy=70, nx=0, ny=1, fc=0x00A6) + WAIT_CE
++    # LMCM ending on the first pixel of a byte.
++    ops += cmd(LMCM, sx=2, sy=1, nx=3, ny=1) + [("tr_in_p", CMD, STAT, 2)] + WAIT_CE + _bx()
++    ops += cmd(LMCM, sx=3, sy=1, nx=1, ny=1) + [("tr_in_p", CMD, STAT, 1)] + WAIT_CE + _bx()
++    # LINE: every slope of a short one.
++    for k, (mj, mi) in enumerate(((3, 1), (4, 1), (1, 1), (2, 1), (5, 2), (0, 1), (7, 7))):
++        ops += cmd(LINE, dx=10 * k + 4, dy=80, nx=mj, ny=mi, fc=0x6666) + WAIT_CE
++        ops += cmd(LINE, dx=10 * k + 100, dy=80, nx=mj, ny=mi, arg=MAJ_, fc=0x7777) + WAIT_CE
++    # BD stays until FC is written, BX is SX.
++    ops += cmd(PSET, dx=30, dy=100, fc=0x0909) + WAIT_CE
++    ops += cmd(SRCH, sx=20, sy=100, fc=0x9999) + WAIT_CE + _bx()
++    ops += cmd_part(LMMV << 4, dx=0, dy=110, nx=2, ny=2) + WAIT_CE + _bx()
++    ops += set_regs(48, [0x99]) + _bx() + set_regs(32, [0x34, 0x02]) + _bx()
++    ops += cmd(SRCH, sx=200, sy=101, fc=0xEEEE, log=0x0C) + WAIT_CE + _bx()
++    ops += cmd(LMMV, dx=0, dy=102, nx=256, ny=1, fc=0x0000) + WAIT_CE
++    for x, a in ((40, 0), (40, DIX_)):              # not found: 256, 2047
++        ops += cmd(SRCH, sx=x, sy=102, fc=0x5555, arg=a) + WAIT_CE + _bx()
++    # PSET, ADVN step DY with AYE, AYM; DX stays.
++    ops += cmd_part((PSET << 4) | 0x4, dx=60, dy=110, fc=0x1111) + WAIT_CE
++    for k in range(4):
++        ops += cmd_part((PSET << 4) | (0x4, 0x5, 0xC, 0x3)[k], fc=0x2222 * (k + 1)) + WAIT_CE
++    ops += cmd_part((ADVN << 4) | 0x4) + cmd_part((ADVN << 4) | 0x4) + WAIT_CE
++    ops += cmd_part(PSET << 4, fc=0xDDDD) + WAIT_CE
++    ops += cmd_part(CMMK << 4, nx=1, ny=5) + WAIT_CE + cmd_part(PSET << 4, fc=0xEEEE) + WAIT_CE
++    # STOP, POINT and SRCH count NY down: 5 - 1 - 2 - 1 = 1 row.
++    ops += set_regs(42, [5, 0]) + cmd_part(STOP << 4) + WAIT_CE
++    ops += cmd_part(POINT << 4, sx=9, sy=1) + [("tr_in_p", CMD, STAT, 1)] + WAIT_CE
++    ops += cmd_part(SRCH << 4, sx=9, sy=1, fc=0x4444) + WAIT_CE + _bx()
++    ops += cmd_part(LMMV << 4, dx=0, dy=120, nx=4, fc=0x5555) + WAIT_CE
++    ops += cmd_part(POINT << 4, sx=9) + [("tr_in_p", CMD, STAT, 1)] + WAIT_CE       # SY went on
++    return ops
++
++
++SEQUENCES_CMD.update({f"end{i}_{m}": (lambda m=m, s=900 + 10 * i + k: seq_end(m, s))
++                      for i in range(int(_os.environ.get("V9990_END_SEEDS", "2"))) for k, m in enumerate(CMD_MODES)})
++SEQUENCES_CMD["measured"] = seq_measured
