@@ -905,15 +905,6 @@ module vdp_cpu_interface (
 
 	// --------------------------------------------------------------------
 	//	Interrupt
-`ifndef V9968_UPSTREAM
-	//	MSX1 core: the clears (status read, Port#4 write) are applied first and the events
-	//	after them, so an event that lands on the clock of a status read or a Port#4 write
-	//	still sets its flag.  Upstream had them in one if / else-if chain: a line match (a
-	//	one-clock pulse) on the clock of any read of port 1 never set FH, and the same for
-	//	F and the command-end flag.  A program that polls a status register while it waits
-	//	for FH (ASO 224's status bar: R#19 = C6h, poll S#1) then waits for ever -- one miss
-	//	in a few frames in sim/v9968_vram +aso.
-`endif
 	// --------------------------------------------------------------------
 	always @( posedge clk ) begin
 		if( !reset_n ) begin
@@ -922,44 +913,6 @@ module vdp_cpu_interface (
 			ff_command_end_interrupt	<= 1'b0;
 			ff_lock_extregs				<= 1'b1;
 		end
-`ifndef V9968_UPSTREAM
-		else begin
-			//	MSX1 core: upstream's structure (clears and events per flag, the event wins on
-			//	the same clock; F / FH are returned live with the read that clears them), with
-			//	the core's two FH rules kept (see ORIGIN.md, 2026-10-24 and 2026-10-29):
-			//	FH is not cleared by the frame interrupt, and it arms only while IE1 is on.
-			if( w_write && ff_port4 ) begin
-				ff_lock_extregs <= ff_bus_wdata[7];
-			end
-
-			if( intr_frame ) begin
-				ff_frame_interrupt <= 1'b1;
-			end
-			else if( (w_read && ff_port1 && ff_status_register_pointer == 4'd0) ||
-			         (w_write && ff_port4 && ff_bus_wdata[0]) ) begin
-				ff_frame_interrupt <= 1'b0;
-			end
-
-			if( ff_register_write && (ff_register_num == 6'd0 || ff_register_num == 6'd19) ) begin
-				ff_line_interrupt <= 1'b0;
-			end
-			else if( intr_line && ff_line_interrupt_enable ) begin
-				ff_line_interrupt <= 1'b1;
-			end
-			else if( (w_read && ff_port1 && ff_status_register_pointer == 4'd1) ||
-			         (w_write && ff_port4 && ff_bus_wdata[1]) ) begin
-				ff_line_interrupt <= 1'b0;
-			end
-
-			if( intr_command_end ) begin
-				ff_command_end_interrupt <= 1'b1;
-			end
-			else if( w_write && ff_port4 && ff_bus_wdata[2] ) begin
-				ff_command_end_interrupt <= 1'b0;
-			end
-		end
-	end
-`else
 		else begin
 			if( w_write && ff_port4 ) begin
 				ff_lock_extregs <= ff_bus_wdata[7];
@@ -995,7 +948,6 @@ module vdp_cpu_interface (
 			end
 		end
 	end
-`endif
 
 	assign w_line_interrupt			= ff_line_interrupt			& ff_line_interrupt_enable;
 	assign w_frame_interrupt		= ff_frame_interrupt		& ff_frame_interrupt_enable;

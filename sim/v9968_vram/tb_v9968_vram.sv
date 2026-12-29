@@ -50,7 +50,7 @@ module tb #(parameter int RELEASE_PH = 0);
         void'($value$plusargs("lnsw=%d", lnsw));
         void'($value$plusargs("aso=%d", aso));
         void'($value$plusargs("pollpad=%d", pollpad));
-        void'($value$plusargs("ie1=%d", ie1)); void'($value$plusargs("disp=%d", disp)); void'($value$plusargs("ie1off=%d", ie1off)); void'($value$plusargs("fhoff=%d", fhoff));   // +fhoff=N: IE1 off, VBLANK IRQ handler reads S#1 first (Knightmare 224 v2)
+        void'($value$plusargs("ie1=%d", ie1)); void'($value$plusargs("disp=%d", disp)); void'($value$plusargs("ie1off=%d", ie1off)); void'($value$plusargs("fhoff=%d", fhoff)); void'($value$plusargs("fhpoll=%d", fhpoll));   // +fhoff=N: IE1 off, VBLANK IRQ handler reads S#1 first (Knightmare 224 v2)
         void'($value$plusargs("ie1line=%h", ie1line)); void'($value$plusargs("ie1r9=%h", ie1r9)); void'($value$plusargs("ie1dly=%d", ie1dly));
         void'($value$plusargs("bank=%d", bank));
         void'($value$plusargs("wb=%d", wb)); void'($value$plusargs("wbent=%d", wbent)); void'($value$plusargs("wbgap=%d", wbgap)); void'($value$plusargs("wbhr=%d", wbhr)); void'($value$plusargs("wbhrlag=%d", wbhrlag));
@@ -110,7 +110,7 @@ module tb #(parameter int RELEASE_PH = 0);
 
     logic [2:0] bus_address = 0; logic bus_ioreq = 0, bus_write = 0, bus_valid = 0;
     logic [7:0] bus_wdata = 0; wire bus_ready, bus_rdata_en; wire [7:0] bus_rdata;
-    string satf = ""; int satms = 50, satpre = 0, ct55 = 0, offat = -1, wl = -1, lnsw = -1, lr_sx = -1, lr_sy = 0, lr_vx = 0, lr_vy = 0, aso = 0, pollpad = 0, ie1 = 0, disp = 0, ie1off = 0, fhoff = 0, ie1line = 'h68, ie1r9 = 'h00, ie1dly = 400, ovs = 0, ovsln = 1, ovscmd = 64;
+    string satf = ""; int satms = 50, satpre = 0, ct55 = 0, offat = -1, wl = -1, lnsw = -1, lr_sx = -1, lr_sy = 0, lr_vx = 0, lr_vy = 0, aso = 0, pollpad = 0, ie1 = 0, disp = 0, ie1off = 0, fhoff = 0, ie1line = 'h68, ie1r9 = 'h00, ie1dly = 400, ovs = 0, ovsln = 1, ovscmd = 64, fhpoll = 0;
     int wb = 0, wbent = 10000, wbgap = 8660, wbhr = 0, wbhrlag = 1000;   // +wb: WBML band splits (ns)
     int hsr = 1;                           // +hsr=0: R#20 HS off in +tput=2/3
     int tput = 0, tpn = 12;                // +tput=1: command throughput in G7 (see below)
@@ -881,9 +881,9 @@ module tb #(parameter int RELEASE_PH = 0);
         end
         //  +fhoff=N: Knightmare 224 v2's interrupt handler reads S#1 first and treats FH = 1 as a
         //  line interrupt.  In its 192-line mode IE1 is off (R#0 = 06h) and only the frame
-        //  interrupt runs (R#1 = 62h); R#19 still holds a line.  The real chip / openMSX
-        //  (VDP::execHScan: controlRegs[0] & 0x10) never set FH with IE1 off, so the handler must
-        //  read FH = 0 at every VBLANK.  Counted: frames whose S#1 read shows FH = 1.
+        //  interrupt runs (R#1 = 62h); R#19 still holds a line.  The handler must read FH = 0 at
+        //  every VBLANK: the line sets FH also with IE1 off, but then the frame interrupt clears
+        //  it.  Counted: frames whose S#1 read shows FH = 1.
         if (fhoff > 0) begin
             logic [7:0] st; int got = 0, stuck = 0, fh1 = 0;
             wreg(3, 8'hDA); wreg(4, 8'h00); wreg(6, 8'h0F); wreg(7, 8'h01); wreg(10, 8'h01); wreg(11, 8'h00);
@@ -903,6 +903,26 @@ module tb #(parameter int RELEASE_PH = 0);
             end
             $display("FHOFF RESULT: %0d of %0d frame interrupts, %0d stuck, %0d read FH=1 with IE1 off (R#19 68h)",
                      got, fhoff, stuck, fh1);
+        end
+        //  +fhpoll=N: a screen split without interrupts, the data book's sample (10.7): IE1 off,
+        //  S#1 polled until FH = 1.  Counted: frames whose FH came, at the line of R#19 (68h) or
+        //  the next (the poll takes time), and waits of 1.5 frames without it.
+        if (fhpoll > 0) begin
+            logic [7:0] st; int got = 0, stuck = 0, late = 0;
+            wreg(2, 8'h3F); wreg(8, 8'h28); wreg(23, 8'h00); wreg(25, 8'h02); wreg(9, 8'h00);
+            wreg(19, 8'h68); wreg(0, 8'h06); wreg(1, 8'h42); wreg(15, 8'h01);
+            io(0, 3'd1, 8'h00, st);
+            for (int fr = 0; fr < fhpoll; fr++) begin
+                longint t0; t0 = $time; st = 8'h00;
+                while (!st[0] && ($time - t0) < 64'd25_000_000_000) begin io(0, 3'd1, 8'h00, st); repeat (300) @(posedge clk_vdp); end
+                if (!st[0]) begin stuck++; $display("FHPOLL frame %0d: FH never came", fr); end
+                else begin
+                    got++;
+                    if ($signed(`SSG.w_screen_pos_y) < 104 || $signed(`SSG.w_screen_pos_y) > 105) begin
+                        late++; $display("FHPOLL frame %0d: FH read at screen line %0d", fr, $signed(`SSG.w_screen_pos_y)); end
+                end
+            end
+            $display("FHPOLL RESULT: FH came in %0d of %0d frames, %0d stuck, %0d at another line (IE1 off, R#19 68h)", got, fhpoll, stuck, late);
         end
         if (aso > 0) begin
             logic [7:0] st; int stuck = 0, fmid = 0;

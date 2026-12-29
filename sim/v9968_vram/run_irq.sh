@@ -2,7 +2,8 @@
 #  FH (line-interrupt flag) must survive until the CPU reads S#1 -- ASO 224's second split
 #  (R#19 = D2h, R#9 = 212 lines: FH at line 210, the frame-interrupt timing 14.5 us later).
 #  The real chip and openMSX clear FH only on reset, the S#1 read and an IE1-off R#0 write;
-#  upstream V9968 also cleared it at the frame interrupt (ORIGIN.md, 2026-10-24).
+#  upstream V9968 also cleared it at the frame interrupt (ORIGIN.md, 2026-10-24); since v0.99.14
+#  only while IE1 is off.
 #    sim/v9968_vram/run_irq.sh        OUT=<dir>
 #  PASS needs: the current RTL reads FH = 1 at every handler delay (5..90 us) and on the control
 #  line 68h; AND the mutant with upstream's frame-time clear restored reads FH = 0 at >= 20 us
@@ -15,9 +16,9 @@ cp $R/rtl/video/v9968/*.v "$O/mut/"
 python3 - "$O/mut/vdp_cpu_interface.v" <<'E'
 import sys
 p = sys.argv[1]; s = open(p).read()
-#  2026-11-24 (upstream v0.99.14 merge): the core's FH block, with the frame-time clear put back
-old = "\t\t\tif( ff_register_write && (ff_register_num == 6'd0 || ff_register_num == 6'd19) ) begin\n\t\t\t\tff_line_interrupt <= 1'b0;\n\t\t\tend\n\t\t\telse if( intr_line && ff_line_interrupt_enable ) begin"
-new = "\t\t\tif( clear_line_interrupt || intr_frame || (ff_register_write && (ff_register_num == 6'd0 || ff_register_num == 6'd19)) ) begin\n\t\t\t\tff_line_interrupt <= 1'b0;\n\t\t\tend\n\t\t\telse if( intr_line && ff_line_interrupt_enable ) begin"
+#  2026-12-29 (upstream's FH block, taken as it is): the frame-time clear also while IE1 is on
+old = "(clear_line_interrupt || intr_frame) && !ff_line_interrupt_enable"
+new = "(clear_line_interrupt || intr_frame)"
 if s.count(old) != 1: sys.exit("mutant: anchor not found in vdp_cpu_interface.v (the fix moved?)")
 open(p, "w").write(s.replace(old, new, 1))
 E

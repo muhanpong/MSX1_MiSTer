@@ -23,7 +23,7 @@
   - **20261223a부터** upstream v0.9.20: PCM을 `7FE0h`/`7FE1h`로 읽고 쓰기, OPL2+ADPCM 포트를 `7FFFh` bit 4로 C2h/C3h로 옮기기. BIOS v0.5.8의 `CALL PCM PLAY`(turbo R가 아닌 기계)에 필요하며, 재생에는 버퍼 비트의 뜻이 맞는 20261224a부터를 쓴다. 2026-12-20 이전의 HRA! 샘플(CANCAN 등)은 20261223a부터 카트리지를 찾지 못하니(실제 카트리지 v0.9.20 이후와 같음) 새 샘플을 쓴다
   - **스펙 테스터 롬** — `releases/Y8960_SPECTEST_20261224_d09eb91.rom`(1.2, 20개 항목). 1.1(`20261223`)은 20261224a에서 시험을 마친 뒤 카트리지를 무음으로 남기고, 1.0(`20261207`, 18개 항목)은 20261221a까지의 rbf용이라 그 뒤 판에서는 3번이 FAIL로 나온다. BIOS 대신 OSD `Load Y8960 BIOS ROM(opt)`에 올리면 부팅 때 항목별로(시스템 컨트롤러, 매퍼, RAM, SCC, OPL2·ADPCM, OPM, 타이머) PASS/FAIL을 보여 준다. BIOS 코드가 없는 새 코드라 자유롭게 배포 가능(0BSD). 소스는 `tools/y8960test/`
 - **OSD** — `VDP command speed`(V9968/V9938), `R800 VDP access wait`(기본 8.66µs, 98h–9Bh에만)
-- **upstream과 다른 점** — FH·인터럽트 규칙 등. 항목과 이유는 `rtl/video/v9968/ORIGIN.md`
+- **upstream과 다른 점** — 항목과 이유는 `rtl/video/v9968/ORIGIN.md`
 
 ## 릴리스
 

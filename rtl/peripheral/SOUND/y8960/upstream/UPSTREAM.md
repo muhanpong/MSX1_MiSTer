@@ -1,7 +1,7 @@
 # Y8960 Cartridge RTL
 
 Source: https://github.com/hra1129/Y8960_Cartridge  
-Commit: 1a6e9f9720f4e31e6194c8f8b39c31464ba08e75  
+Commit: 5ee9efb56afec809788a54f632271902c9777931  
 Imported by tools/y8960/import.py -- do not edit here.  Patched there (PATCHES):
 msx_timer / msx_timer_core take HALF_CLK (the core clocks the timer at half
 the cartridge's 42.95 MHz).

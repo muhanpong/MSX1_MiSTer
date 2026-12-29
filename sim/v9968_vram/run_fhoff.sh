@@ -2,11 +2,11 @@
 #  FH must stay 0 while IE1 (R#0 bit4) is off -- Knightmare 224 v2's interrupt handler reads S#1
 #  first and takes FH = 1 as a line interrupt; with IE1 off (192-line mode, frame interrupt only)
 #  a stray FH swallowed every VBLANK and the game never ran (rbf 20261024b..20261027a, after
-#  b82ef60 stopped clearing FH at the frame interrupt).  openMSX VDP::execHScan sets the flag only
-#  with IE1 on; the ESE VDP has the same gate (vdp_interrupt.vhd).
+#  b82ef60 stopped clearing FH at the frame interrupt).  Upstream's rule, taken 2026-12-29: the line
+#  sets FH whatever IE1 says (run_fhpoll.sh), the frame interrupt clears it while IE1 is off.
 #    sim/v9968_vram/run_fhoff.sh        OUT=<dir>
 #  PASS needs: the current RTL reads FH = 0 in 6 of 6 VBLANK handlers (IE1 off, R#19 = 68h), AND
-#  the mutant without the IE1 gate reads FH = 1 (the test can fail).
+#  the mutant without that clear reads FH = 1 (the test can fail).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
 . "$R/tools/env.sh"   # TOOLS_PREFIX (Verilator 5) on the PATH, SCRATCH
@@ -15,9 +15,9 @@ cp $R/rtl/video/v9968/*.v "$O/mut/"
 python3 - "$O/mut/vdp_cpu_interface.v" <<'P'
 import sys
 p = sys.argv[1]; s = open(p).read()
-old = "else if( intr_line && ff_line_interrupt_enable ) begin"
-if s.count(old) != 1: sys.exit("mutant: anchor not found in vdp_cpu_interface.v (the gate moved?)")
-open(p, "w").write(s.replace(old, "else if( intr_line ) begin", 1))
+old = "if( ((clear_line_interrupt || intr_frame) && !ff_line_interrupt_enable) ||"
+if s.count(old) != 1: sys.exit("mutant: anchor not found in vdp_cpu_interface.v (the clear moved?)")
+open(p, "w").write(s.replace(old, "if( 1'b0 ||", 1))
 P
 [ $? -eq 0 ] || { echo "RESULT FAIL: could not build the mutant"; exit 1; }
 build() {  # name v9968-dir

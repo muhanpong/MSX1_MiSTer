@@ -90,8 +90,8 @@ standard OSD cheats, extended saves, and a number of VDP accuracy fixes.
 - IE1이 꺼져 있어도 FH가 세워짐 — 위 수정 뒤 VBLANK까지 남아 Knightmare 224 v2가 시작되지 않던 원인(20261024b~20261027a). 20261029a부터 수정, 실기 확인 *(FH was set with IE1 off; after the fix above it survived into VBLANK and Knightmare 224 v2 did not start on 20261024b–20261027a; fixed from 20261029a, confirmed on hardware)*
 - 명령 실행 중 CPU 쓰기가 두 번 실행됨 — R800 VDP 대기를 낮추면 SUPER CAT·PRISM FLIGHT 화면이 깨지던 원인. 20261025b부터 수정(a85c175), 실기 확인 *(the V9968 ran a CPU write twice while a command was running — SUPER CAT / PRISM FLIGHT broke at a short R800 VDP wait; fixed from 20261025b, a85c175, confirmed on hardware)*
 
-v0.99.14 병합 뒤에도 위의 FH 규칙 두 가지는 이 코어 쪽 것을 유지한다.
-*The two FH rules above are kept after the v0.99.14 merge.*
+20261224a까지는 위의 FH 규칙 두 가지를 이 코어 쪽 것으로 유지했다. 그 때문에 IE1을 끈 채 S#1을 읽으며 줄을 기다리는 프로그램(기술 자료집 10.7절의 화면 분할 방식)이 멈춘다. 다음 rbf부터는 upstream의 규칙을 그대로 쓴다: FH는 IE1과 상관없이 서고, IE1이 켜져 있으면 S#1을 읽을 때까지 남고, 꺼져 있으면 프레임 인터럽트에서 지워진다. ASO 224와 Knightmare 224 v2의 조건은 시뮬레이션에서 그대로 통과한다.
+*Up to 20261224a the core kept its own two FH rules above. With them a program that waits for a line by polling S#1 with IE1 off (the data book's screen split, 10.7) hangs. From the next rbf on upstream's rule is used as it is: FH is set whatever IE1 says, stays until the S#1 read while IE1 is on, and is cleared at the frame interrupt while IE1 is off. The conditions of ASO 224 and Knightmare 224 v2 still pass in simulation.*
 
 ### 릴리스 / Releases (`releases/`)
 
@@ -260,8 +260,8 @@ and lets its own chips play the rest:
   function (I/O `43h`-`4Fh`, the cartridge's flash updater: `42h` never reports it). The OPLL
   voices are the YM2413's own; the cartridge's bank 0 is a re-creation that differs slightly
   in 13 of the 15 melodic voices
-- **turbo R PCM**: upstream's own module (`tr_pcm`, of 2026-12-24, 1a6e9f9; v0.9.21 in the
-  20261223a rbf; up to 20261221a a mode of the core's turbo R PCM). Memory mapped at `7FE0h`
+- **turbo R PCM**: upstream's own module (`tr_pcm`, v0.9.23, 5ee9efb; 1a6e9f9 in 20261224a,
+  v0.9.21 in 20261223a; up to 20261221a a mode of the core's turbo R PCM). Memory mapped at `7FE0h`
   (write: sample, read: a 2-bit counter at 15.7 kHz, restarted by a write; not in 20261223a)
   and `7FE1h` (control, reads back; bit 7 = comparator), visible like `7FF0h`-`7FFFh`: RAM
   mode off or a ROM bank at `6000h`. `CALL PCM PLAY` of the cartridge BIOS v0.5.8 uses it on

@@ -63,7 +63,7 @@ module tb_y8960;
       if (int'(pcm_out) != want) begin errors++; $display("FAIL %s: PCM %0d (want %0d)", what, pcm_out, want); end
       else $display("ok   %s: PCM %0d", what, pcm_out);
    endtask
-   //  up to just after a tick of the PCM's own 15.75 kHz counter (1364 clocks of 21.48 MHz)
+   //  up to just after a tick of the PCM's own 15.70 kHz counter (1368 clocks of 21.48 MHz, a V9958 line; 1364 before v0.9.23)
    task automatic pcm_tick(); do @(posedge clk); while (!(dut.u_tr_pcm.enable && dut.u_tr_pcm.w_counter_low_end)); ticks(1); endtask
 
    // per-enable record of the two chips the cartridge brings
@@ -173,7 +173,19 @@ module tb_y8960;
          n = v; busw(0, 16'h7FE0, 8'h80); busr(0, 16'h7FE0, v, e);
          if (n == 0 || v != 0) begin errors++; $display("FAIL 7FE0h written: counter %0d -> %0d (want 0)", n, v); end
          else $display("ok   a write to 7FE0h restarts the counter (%0d -> 0)", n);
-         if (t1 - t0 != 3 * 1364 * DIV / 6) begin errors++; $display("FAIL PCM tick: %0d clk for 3 (want %0d)", t1 - t0, 3 * 1364 * DIV / 6); end
+         //  v0.9.23: not while recording (SEL, bit 3), where the value written is the comparator's
+         busw(0, 16'h7FE1, 8'h0A);
+         do begin pcm_tick(); busr(0, 16'h7FE0, v, e); end while (v == 0);
+         n = v; busw(0, 16'h7FE0, 8'h40); busr(0, 16'h7FE0, v, e);
+         if (v != 8'(n)) begin errors++; $display("FAIL 7FE0h written with SEL = 1: counter %0d -> %0d (want it to run on)", n, v); end
+         else $display("ok   with SEL = 1 a write leaves the counter (%0d)", n);
+         //  the comparator (bit 7): 1 = the value written is not above the sampled level.  SEL = 1:
+         //  the input, none here (level 0 = code 127).  SEL = 0: the D/A's own output, so always 1
+         ticks(24); expect_rd(0, 16'h7FE1, 1, 8'h80, 8'h80, "comparator, 40h against no input");
+         busw(0, 16'h7FE0, 8'h80); ticks(24); expect_rd(0, 16'h7FE1, 1, 8'h80, 8'h00, "comparator, 80h against no input");
+         busw(0, 16'h7FE1, 8'h02); busw(0, 16'h7FE0, 8'hC7); ticks(24);
+         expect_rd(0, 16'h7FE1, 1, 8'h80, 8'h80, "comparator, the D/A against itself");
+         if (t1 - t0 != 3 * 1368 * DIV / 6) begin errors++; $display("FAIL PCM tick: %0d clk for 3 (want %0d)", t1 - t0, 3 * 1368 * DIV / 6); end
          else $display("ok   PCM tick = %0d clk", (t1 - t0) / 3);
          //  I/O: writes only, and only when the machine has no turbo R PCM
          busw(0, 16'h7FE1, 8'h02);

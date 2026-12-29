@@ -9,7 +9,8 @@
 #      lost, A4h taken on a turbo R too, A5h (the mute) not taken there, the PCM without
 #      the master volume, the PCM's registers at 7FE0h/7FE1h not selected, the mute not
 #      applied to SSG2 / OPM, the mute from the reset on; and of upstream's tr_pcm.v: control bit 0 and the counter
-#      restart as they were before 1a6e9f9
+#      restart as they were before 1a6e9f9, and the step of 1364 clocks, the restart while
+#      recording (SEL) and the comparator as they were before v0.9.23
 # usage: sim/y8960/run.sh [workdir]   (default workdir: $SCRATCH/y8960_sim, see tools/env.sh)
 set -e
 cd "$(dirname "$0")/../.."
@@ -44,5 +45,8 @@ mutant m_mmio 's/bus_pcm_cs & (~bus_io | pcm_io | bus_address\[0\])/bus_pcm_cs \
 mutant m_mute 's/muted ? 24'"'"'sd0 : mix_/1'"'"'b0 ? 24'"'"'sd0 : mix_/'
 mutant m_arm  's/muted = mute_armed & ~pcm_mute_off/muted = ~pcm_mute_off/'
 mutant m_buff 's/(ff_adda == 1'"'"'b1) ? ff_da1/(ff_adda == 1'"'"'b0) ? ff_da1/' "$T"
-mutant m_cnt  's/^\t\t\tif( w_bus_write \&\& !bus_address ) begin/if( 1'"'"'b0 ) begin/' "$T"
+mutant m_cnt  's/^\t\t\tif( w_bus_write \&\& !bus_address \&\& !ff_sel ) begin/if( 1'"'"'b0 ) begin/' "$T"
+mutant m_rec  's/^\t\t\tif( w_bus_write \&\& !bus_address \&\& !ff_sel ) begin/if( w_bus_write \&\& !bus_address ) begin/' "$T"
+mutant m_step "s/ff_counter_low == 11'd1367/ff_counter_low == 11'd1363/" "$T"
+mutant m_comp "s/w_hold_code\t= 8'd127 - ff_sample_hold/w_hold_code\t= ff_sample_hold/" "$T"
 grep -q "CLOCKING PASS" "$W/cmp.log" && grep -q "RESULT PASS" "$W/run6.log" && grep -q "RESULT PASS" "$W/run12.log" && echo "Y8960 UNIT PASS"

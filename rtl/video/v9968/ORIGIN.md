@@ -66,7 +66,7 @@ Driven from the OSD "Scandoubler Fx" (MSX1.sv: CRT 25/50/75% -> 1/2/3, others 0)
   fixed 0.  Worth reporting upstream.
 - 2026-11-24: upstream (v0.99.12, 2026-11-21) now has the same rule (events win) and returns F /
   FH live with the read that clears them; the block takes upstream's structure, with the FH
-  rules of the next two sections kept.  The core's earlier "a status read clears F / FH only
+  rules of the next two sections kept (until 2026-12-29, last section).  The core's earlier "a status read clears F / FH only
   when the byte it returns shows the flag" is gone with it: the byte is the live flag now.
 
 ## Local change (2026-10-24, bug): FH survives the frame interrupt (ASO 224 black screen)
@@ -207,8 +207,8 @@ fix = ours, taken), vdp_cpu_interface.v (interrupt block, see above).
   (mutants mv4mb, mnovoid, mnoswap).
 - Command end state matches the V9958's table (NY = rows left, STOP, LMCM, POINT -> CLR), and
   LFMM / LFMC leave the next character position (v0.99.13 / .14).
-- Interrupts: FH held while IE1 = 1, cleared at VSYNC while IE1 = 0 (upstream; not taken, our
-  FH rules stay), events win, live F / FH on the read (taken).
+- Interrupts: FH held while IE1 = 1, cleared at VSYNC while IE1 = 0 (upstream; not taken then,
+  taken 2026-12-29), events win, live F / FH on the read (taken).
 - Sprites: SP3 line 0 at the top, SP3 seam of the vertical wrap, SCREEN 8 EPAL = 0 SP3
   translucency, sprites over YJK (SCREEN 10-12), SpriteMode2 EPAL, collision Y, SPS locked.
 - SCREEN 10-12 border colour, FG4 commands, LMCM start TR, R#26/R#27 latch for the MSX2+ logo.
@@ -235,3 +235,16 @@ v9968_bus / msx.sv v99_pending turn it into WAIT for a paced CPU -- the same /WA
 the cartridge.  It matters here only with the OSD "R800 VDP access wait" below 8.66 us
 (None, 1.0-7.5 us), where the earlier note "the V9968 path cannot drop a request" was
 wrong for R#44 during these three commands.
+
+## vdp_cpu_interface.v is upstream's file again (2026-12-29, user request)
+
+The two FH rules of 2026-10-24 and 2026-10-29 are gone; the file has its 48d867f sum.  Upstream's
+rule since v0.99.14: the line match sets FH whatever IE1 (R#0 bit4) says, a pending FH is held
+until the S#1 read while IE1 = 1 (what ASO 224 needs), and while IE1 = 0 the frame interrupt
+clears it (what Knightmare 224 v2 needs).
+- Why: with FH only under IE1 a program that polls S#1 without interrupts waited for ever.  The data
+  book splits the screen that way (10.7, `line_demo.asm`), and openMSX shows FH to such a poll too.
+  Found with a three-band scroll test in full-machine simulation: no split at line 69, with
+  upstream's rule the split is there.
+- Gates: new `run_fhpoll.sh` (mutant = the old IE1 gate); `run_fhoff.sh` (mutant = no clear at the
+  frame interrupt) and `run_irq.sh` (mutant = that clear also with IE1 = 1) follow the new text.
