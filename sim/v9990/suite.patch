@@ -1,5 +1,5 @@
 diff --git a/sim/runner.py b/sim/runner.py
-index 435eeb1..85eed75 100644
+index 435eeb1..2b19015 100644
 --- a/sim/runner.py
 +++ b/sim/runner.py
 @@ -1,14 +1,21 @@
@@ -49,17 +49,22 @@ index 435eeb1..85eed75 100644
      sources = [RTL_DIR / s for s in RTL_SOURCES] + [SIM_DIR / s for s in TB_SOURCES]
      runner.build(
          sources=sources,
-@@ -54,7 +62,8 @@ def test(runner, test_module, testcase=None):
+@@ -52,9 +60,11 @@ def test(runner, test_module, testcase=None):
+     capture_dir.mkdir(parents=True, exist_ok=True)
+     return runner.test(
          hdl_toplevel=TOPLEVEL,
-         test_module=test_module,
-         testcase=testcase,
+-        test_module=test_module,
+-        testcase=testcase,
 -        test_dir=SIM_DIR / "tests",
++        # zz_finish.finish (one more test in the results) lets GHDL stop.
++        test_module=[test_module, "zz_finish"],
++        testcase=[*([testcase] if isinstance(testcase, str) else testcase), "finish"] if testcase else None,
 +        # The compiled GHDL back ends want to start where the program is.
 +        test_dir=SIM_DIR / "tests" if SIM == "nvc" else BUILD_DIR,
          build_dir=BUILD_DIR,
          parameters={"CAPTURE_DIR": str(capture_dir),
                      # VRAM timing of a slower memory (tb/v9990_tb.vhd), e.g.
-@@ -69,7 +78,8 @@ def test(runner, test_module, testcase=None):
+@@ -69,7 +79,8 @@ def test(runner, test_module, testcase=None):
                      "VRAM_SLOT": int(os.environ.get("V9990_VRAM_SLOT", "0"))},
          extra_env={"V9990_CAPTURE_DIR": str(capture_dir)},
          # The IEEE packages warn about 'U' operands before reset.
@@ -124,6 +129,21 @@ index 94eea8c..5d2d846 100644
      # Every line (R#11 bit 7).
      await set_regs(v, 9, [0x02, 0, 0x80, 1])
      await v.write_port(P + 7, 0x00)
+diff --git a/sim/tests/zz_finish.py b/sim/tests/zz_finish.py
+new file mode 100644
+index 0000000..87824cf
+--- /dev/null
++++ b/sim/tests/zz_finish.py
+@@ -0,0 +1,9 @@
++"""Last part of every run: GHDL goes on for ever if the last test ends at a
++clock edge or in the read-only phase, and stops after one that ends on a timer."""
++import cocotb
++from cocotb.triggers import Timer
++
++
++@cocotb.test()
++async def finish(dut):
++    await Timer(1, "ns")
 diff --git a/sim/v9990_cmd.py b/sim/v9990_cmd.py
 index b9d3582..5e6b6b3 100644
 --- a/sim/v9990_cmd.py

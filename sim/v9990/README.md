@@ -10,7 +10,8 @@ note.  Ours are:
 - `suite.patch`: brings the model to what openMSX measured on a real V9990 since November 2026
   (its `doc/internal/v9990-cmdend`, `v9990-p1-wm`, `v9990-hirq`, `v9990-overscan-hirq`,
   `v9990-sdasdb`), adds command sequences, scenes and line-interrupt cases for it, and lets the
-  suite run on GHDL.
+  suite run on GHDL.  `zz_finish` is the last test of every part: GHDL runs on for ever after
+  a test that ends at a clock edge, as the display and timing ones do.
 - `test_v9990_end.py`: after every one of 64 random commands per mode, SX, SY, DX, DY, NX, NY and
   the P1 output register inside the RTL equal the model's, and at the end all 512 KB of VRAM;
   LMCM in 16 bpp; a command written while another one runs.

@@ -34,6 +34,7 @@ sys.path.insert(0, "$W/up/sim")
 import runner
 from cocotb_tools.check_results import get_results
 n, f = get_results(runner.test(runner.build(), sys.argv[2], sys.argv[3].split(",") if len(sys.argv) > 3 else None))
+n -= 1                                       # without zz_finish
 print(f"RESULT {sys.argv[1]}: {n} tests, {f} failed")
 sys.exit(f > 0 or n == 0)
 PY
