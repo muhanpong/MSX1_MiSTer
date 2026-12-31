@@ -113,6 +113,8 @@ architecture rtl of rtc is
     signal w_10year     : std_logic;
     signal w_100year    : std_logic;
     signal w_enable     : std_logic;
+    signal w_1day       : std_logic;
+    signal w_alm_mask   : std_logic_vector(  3 downto 0 );
 begin
 
     ----------------------------------------------------------------
@@ -146,6 +148,13 @@ begin
 
     w_wrt <= req and wrt;
 
+    -- block 1, alarm registers: the bits that exist (openMSX RP5C01.cc, mask[ALARM_BLOCK])
+    with reg_ptr select w_alm_mask <=
+        "1111" when "0010" | "0100" | "0111",
+        "0111" when "0011" | "0110",
+        "0011" when "0101" | "1000",
+        "0000" when others;
+
     ----------------------------------------------------------------
     -- rtc register read
     ----------------------------------------------------------------
@@ -163,7 +172,10 @@ begin
             "1111000" & reg_mon_h           when( w_bank_dec(0) = '1' and w_adr_dec(10) = '1' and adr(0) = '1' )else
             "1111"    & reg_yea_l           when( w_bank_dec(0) = '1' and w_adr_dec(11) = '1' and adr(0) = '1' )else
             "1111"    & reg_yea_h           when( w_bank_dec(0) = '1' and w_adr_dec(12) = '1' and adr(0) = '1' )else
+            "1111000" & reg_1224            when( w_bank_dec(1) = '1' and w_adr_dec(10) = '1' and adr(0) = '1' )else
             "111100"  & reg_leap            when( w_bank_dec(1) = '1' and w_adr_dec(11) = '1' and adr(0) = '1' )else
+            "1111"    & (w_mem_q(3 downto 0) and w_alm_mask)
+                                        when( w_bank_dec(1) = '1' and w_adr_dec(15 downto 13) = "000" and adr(0) = '1' )else
             "1111"    & w_mem_q(3 downto 0) when( w_bank_dec(2) = '1'                         and adr(0) = '1' )else
             (others => '1');
 
@@ -197,8 +209,8 @@ begin
             if( reset = '1' )then
                 ff_1sec_cnt <= "1001";
 	    else
-                if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(1) = '1' and w_adr_dec(15) = '1' )then
-                    -- reset register [cr bit]
+                if( w_wrt = '1' and adr(0) = '1' and w_adr_dec(15) = '1' )then
+                    -- reset register [cr bit]: common to all blocks, like the mode register
                     if( dbo(1) = '1' )then
                         ff_1sec_cnt <= "1001";
                     end if;
@@ -357,6 +369,10 @@ begin
                                 (reg_1224 = '1' and reg_hou_h    = "10" and reg_hou_l = "0011") )else   --  23 --> 00
                     '0';
 
+    -- the date moves at midnight only: in 12 hour mode 11 AM --> 12 PM wraps the hour too,
+    -- reg_hou_h(5) is the PM flag there (24 hour mode: set at 23)
+    w_1day      <=  w_1224hour and reg_hou_h(5);
+
     ----------------------------------------------------------------
     -- week day timer
     ----------------------------------------------------------------
@@ -365,7 +381,7 @@ begin
         if( rising_edge(clk21m) )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(0) = '1' and w_adr_dec( 6) = '1' )then
                 reg_wee <= dbo(2 downto 0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day) = '1' )then
                 if( reg_wee = "110" )then
                     reg_wee <= (others => '0');
                 else
@@ -386,7 +402,7 @@ begin
         if( rising_edge(clk21m) )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(0) = '1' and w_adr_dec( 7) = '1' )then
                 reg_day_l <= dbo(3 downto 0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day) = '1' )then
                 if( w_10day = '1' )then
                     reg_day_l <= "0000";
                 elsif( w_next_mon = '1' )then
@@ -412,7 +428,7 @@ begin
         if( rising_edge(clk21m) )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(0) = '1' and w_adr_dec( 8) = '1' )then
                 reg_day_h <= dbo(1 downto 0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day) = '1' )then
                 if( w_next_mon = '1' )then
                     reg_day_h <= "00";
                 elsif( w_10day = '1' )then
@@ -442,7 +458,7 @@ begin
         if( rising_edge(clk21m) )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(0) = '1' and w_adr_dec( 9) = '1' )then
                 reg_mon_l <= dbo(3 downto 0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour and w_next_mon) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day and w_next_mon) = '1' )then
                 if( w_10mon = '1' )then
                     reg_mon_l <= "0000";
                 elsif( w_1year = '1' )then
@@ -468,7 +484,7 @@ begin
         if( rising_edge(clk21m) )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(0) = '1' and w_adr_dec(10) = '1' )then
                 reg_mon_h <= dbo(0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour and w_next_mon) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day and w_next_mon) = '1' )then
                 if( w_10mon = '1' )then
                     reg_mon_h <= '1';
                 elsif( w_1year = '1' )then
@@ -492,7 +508,7 @@ begin
         if( rising_edge(clk21m) )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(0) = '1' and w_adr_dec(11) = '1' )then
                 reg_yea_l <= dbo(3 downto 0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour and w_next_mon and w_1year) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day and w_next_mon and w_1year) = '1' )then
                 if( w_10year = '1' )then
                     reg_yea_l <= "0000";
                 else
@@ -516,7 +532,7 @@ begin
         if( clk21m'event and clk21m = '1' )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(0) = '1' and w_adr_dec(12) = '1' )then
                 reg_yea_h <= dbo(3 downto 0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour and w_next_mon and w_1year and w_10year) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day and w_next_mon and w_1year and w_10year) = '1' )then
                 if( w_100year = '1' )then
                     reg_yea_h <= "0000";
                 else
@@ -540,7 +556,7 @@ begin
         if( clk21m'event and clk21m = '1' )then
             if( w_wrt = '1' and adr(0) = '1' and w_bank_dec(1) = '1' and w_adr_dec(11) = '1' )then
                 reg_leap <= dbo(1 downto 0);
-            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1224hour and w_next_mon and w_1year) = '1' )then
+            elsif( (w_1sec and w_10sec and w_60sec and w_10min and w_60min and w_1day and w_next_mon and w_1year) = '1' )then
                 reg_leap <= reg_leap + 1;
             end if;
         end if;
