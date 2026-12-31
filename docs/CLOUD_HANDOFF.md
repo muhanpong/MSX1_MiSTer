@@ -90,7 +90,8 @@ never merged back (about 700 commits apart); take single fixes by hand.
    code changed too, the turbo R's own PCM, MSX-AUDIO and MoonSound titles without the Y8960.
    Older: Stadium Hero V9968 self-check ROMs (border colour), the V9990 Reset & Detach boot
    failure (plain OSD reset / V9990 off), the synthesized Nextor MegaFlashROM image with a VHD.
-8. **After rbf 20261229a, in the source, no rbf yet (2026-12-31).** From the review of upstream
+8. **After rbf 20261229a (2026-12-31): built as 20261231a (6cb1c2f3, SEED 56), sent to the user, not
+   board-tested, not in `releases/` yet.** From the review of upstream
    `MiSTer-devel/MSX_MiSTer` (main 5c2ea97d, 2026-12-28; 672 commits this fork does not have, taken one by one):
    - `sys/ascal.vhd` is upstream's 811fc6e5 (50825d25 "shorten the long timing paths" + 811fc6e5): the HDMI
      clock missed in 9 of 25 V9968 fits. Same picture, three HDMI clocks later: `sim/ascal/run.sh`.
@@ -231,6 +232,10 @@ TMPDIR=/tmp/qtmp Q=~/qshim REV=MSX1_V9968 ASM=1 SEED=42 tools/sdram128/compile.s
   So when seeds that used to pass fail by tenths of a ns: compare `|sdram_tdm:sdram|` in
   "Resource Utilization by Entity" of the two map reports (map alone, 9 minutes) and fit the
   previous release at the same seed before trying more seeds.
+- At 6cb1c2f3 one seed of twelve meets all four corners: SEED 56, rbf 20261231a, +0.100 ns, Slow -40 C
+  +0.010, Fast +0.770 / +0.801. SEED 50 has +0.073 at Slow 100 C but -0.041 at Slow -40 C: no rbf.
+  The other ten (44, 46, 48, 49, 51-55, 57) miss by 0.007 to 0.728 ns in clk_sdram or clk_vdp. With the
+  new `ascal.vhd` the HDMI clock has +0.618 to +0.917 ns (Slow 100 C) in all twelve.
 - At c3ba45b: SEED 41 -0.009 ns (clk_vdp, V9968 screen mode path: no rbf), SEED 42 +0.009 ns.
   `check_timing.sh` judges the default corner only (Slow 100 C); run the other three before a release. SEED 42 in the others: Slow -40 C
   setup -0.091 ns (HDMI clock), both Fast corners pass. Whether earlier releases met Slow -40 C is
