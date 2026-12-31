@@ -112,12 +112,15 @@ never merged back (about 700 commits apart); take single fixes by hand.
      and old cores keep working: `tools/CreateKeyMap/README.md`, "In a pack". By position as before when
      the OSD row is at 0. Left Alt = GRAPH, right Ctrl = CTRL and the JIS ro and kana keys are new in both
      modes (`memory_upload.sv kbd_keypad`). On the whole machine: `sim/fullsys/kbdprobe/run.sh <pack>`.
-     **The OSD row `PC keyboard` (status 68:65) exists only in a build without `SCC_DIAG`**, whose
-     channel mutes hold the only four free bits in a row; the release .qsf defines `SCC_DIAG=1`.
-     Which of the two a release has is the user's decision, not made yet.
+     **The OSD row `PC keyboard` offers `Positional,US`** (status 117), by the user's choice: one bit is
+     what there was. The other seven layouts stay in the ROM and can be offered by a wider field, but no
+     free bits in a row are left: that needs the SCC channel mutes (69:65).
      To publish with that rbf, not before: `packbuilder.html` to `muhanpong.github.io` (`stable`) and
      `releases/MSX_Pack_Forge.html`.
-   - Geo3D fill moved from status 35 to 45: 35 was the top bit of slot B's mapper.
+   - Geo3D fill moved from status 35 to 59: 35 was the top bit of slot B's mapper. Not 45, which is
+     MoonSound in the V9958 and V9990 cores: all three are `MSX1` and share `MSX1.CFG`.
+   - 59 and 117 may hold a 1 from old options, so both rows can come up set after the update: look once.
+   - Status bits left: only 45, and that one is not usable. The next option has to replace one.
 
 Facts worth knowing before touching the V9968:
 - Its line interrupt window is screen lines -1..233 whatever the mode (`vdp_timing_control_ssg.v`

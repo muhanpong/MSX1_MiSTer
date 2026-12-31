@@ -306,12 +306,12 @@ wire      [64:0] rtc;
 //[25:24] RESERVA
 //[28:26] SRAM SIZE 
 //[31:29] SLOT B CART TYPE
-//[34:32] ROM B TYPE MAPPER
-//[35]    V9968 build: Geo3D flat rows in SCREEN 8, 0 = LINE (upstream), 1 = HMMV
+//[35:32] ROM B TYPE MAPPER (msx_config.sv).  35 was also the Geo3D fill until 2026-12-31
 //[37:36] CPU SPEED (turbo)
 //[38]    BORDER
 //[48]    DEBUG OVERLAY
-//[45]    free since 2026-11-12 (was MoonSound Off/On; a saved .CFG may carry 1)
+//[45]    free here since 2026-11-12, NOT to be used: MoonSound Off/On in the V9958 and V9990
+//        cores, which share MSX1.CFG
 //[50:49] AUDIO CARD: 0 MoonSound, 1 MSX-AUDIO, 2 None.  Was OPL4 PCM VOLUME
 //        (2-bit) until 2026-08: a .CFG that old boots with a stale choice here,
 //        which the row shows and the user can change.
@@ -320,7 +320,9 @@ wire      [64:0] rtc;
 //        bit 0 of SLOT A CART TYPE: the two options changed each other.
 //[53:52] free (was OPL4 FM VOLUME, 2-bit)
 //[56:54] OPL4 PCM VOLUME (5 steps, first entry = default)
-//[59:57] free (was OPL4 FM VOLUME, 3-bit -- same stale-.CFG hazard as [50:49])
+//[58:56] Z80 SPEED (was OPL4 FM VOLUME [59:57] until 2026-08)
+//[59]    V9968 build: Geo3D flat rows in SCREEN 8, 0 = LINE (upstream), 1 = HMMV.  The board's
+//        .CFG has a stale 1 here (see [50:49])
 //[61:60] SCC Slot A/B mute   (never used before, so saved .CFG read 0 = On)
 //[63:62] PSG / MSX-MUSIC mute (same: 0 = not muted)
 //[71]    SLOT A sub-slots On/Off (expanded cart slot)
@@ -328,8 +330,9 @@ wire      [64:0] rtc;
 //[84:73] SLOT A sub-slot 0..3 device, 3 bits each (None,ROM,SCC,SCC+,FM-PAC,GameMaster2)
 //[96:85] SLOT B sub-slot 0..3 device, 3 bits each (GameMaster2 never on B)
 //[127]   V9968 build: VDP command speed at HS=0, 0 = V9968 (upstream), 1 = V9938 (v9968_cmdwait)
-//[117]   retired 2026-09-28 (was "Turbo R features", OSD-global).  The turbo R
-//        hardware now follows the loaded pack: bios_config.ver == 3.
+//[117]   PC KEYBOARD, 0 = by position, 1 = US layout.  "Turbo R features" until 2026-09-28,
+//        so an old .CFG may carry a 1; the turbo R hardware now follows the loaded
+//        pack: bios_config.ver == 3.
 `include "build_id.v" 
 localparam CONF_STR = {
    "MSX1;",
@@ -438,10 +441,12 @@ localparam CONF_STR = {
    //  custom-build options (the upstream build, V9968_UPSTREAM, has neither feature)
    "P1O[127],VDP command speed,V9968,V9938;",
    //  Geo3D draws flat faces row by row; in SCREEN 8 a row can be one HMMV instead of a LINE
-   //  (about 2.7x faster on the V9968).  Bit 45 since 2026-12-31; it was 35, the top bit of slot
+   //  (about 2.7x faster on the V9968).  Bit 59 since 2026-12-31; it was 35, the top bit of slot
    //  B's Mapper type (O[35:32], msx_config.sv): HMMV added 8 to the mapper, and the mappers from
-   //  R-TYPE on switched HMMV on.  45 was never an option: saved .CFG = 0 = LINE.
-   "P1O[45],Geo3D fill (SCREEN 8),LINE,HMMV;",
+   //  R-TYPE on switched HMMV on.  59 was the top bit of an OPL4 FM volume until 2026-08 and the
+   //  board's .CFG has a 1 there: this can come up at HMMV once.  Not 45: that is MoonSound
+   //  Off/On in the V9958 and V9990 cores, which share MSX1.CFG.
+   "P1O[59],Geo3D fill (SCREEN 8),LINE,HMMV;",
 `endif
 `endif
    //  How long the CPU is held between two VDP port accesses while NextZ80 owns
@@ -482,7 +487,7 @@ localparam CONF_STR = {
    //  are holes whose saved value on the user's MSX1.CFG is 0; 120-126 are ABOVE
    //  the highest bit this core had used (119) -- hps_io and the firmware carry
    //  128, but that range has not been seen working on the board here yet.  The
-   //  free holes below 119 (49, 50, 55, 59) hold stale 1s in that CFG, and the
+   //  free holes below 119 (49, 50, 55, 59, all taken since) hold stale 1s in that CFG, and the
    //  MT32-pi reads Synth/ROM/SoundFont continuously, so a stale 1 there would
    //  silently reconfigure the user's synth on every boot.
    "hFP5,MT32-pi;",
@@ -499,14 +504,13 @@ localparam CONF_STR = {
    "-;",
    "O[16:15],JoyMega Pad,Off,Port A,Port B,Both;",
    "O[55],JoyMega Buttons,6,3;",
-`ifndef SCC_DIAG
    //  What the host keyboard types: by position (the key where the MSX has it), or the character
    //  of a PC layout (rtl/peripheral/keyboard.sv; the pack carries the machine's character table).
-   //  The entries follow tools/CreateKeyMap/core/kbd_tables.json.  Four bits in a row are free only
-   //  where SCC_DIAG has its channel mutes, so a build has one or the other; 68:65 are 0 in the
-   //  board's .CFG, and 0 = by position, as before.
-   "O[68:65],PC keyboard,Positional,US,UK,German,French,Spanish,Czech QWERTZ,Czech QWERTY,Japanese;",
-`endif
+   //  The ROM holds eight layouts in the order of tools/CreateKeyMap/core/kbd_tables.json; the row
+   //  offers the first one, by the user's choice (2026-12-31): one bit.  All eight need four bits
+   //  in a row, and there are none left but the SCC channel mutes 69:65.
+   //  117 was "Turbo R features" until 2026-09-28: an old .CFG may bring this up at US.
+   "O[117],PC keyboard,Positional,US;",
    "O[43],Pause on OSD,No,Yes;",
    "T[44],Pause;",
    "-;",
@@ -570,8 +574,8 @@ localparam CONF_STR = {
    // makes this usable as a measurement tool.
    // Bits [69:65] were picked by reading the board's own /media/fat/config/
    // MSX1.CFG: they are the free bits that are also ZERO there, so they come up
-   // audible on a machine that has never seen this build.  49/50/55/59 are free
-   // in CONF_STR but carry stale 1s in that file and must not be reused.
+   // audible on a machine that has never seen this build.  49/50/55/59 were
+   // free too but carry stale 1s in that file.
    // No menumask: index 13 is the next free one and it failed on hardware
    // (see the OPL4 note below), so these rows are never hidden.
    //  Kept with the SCC rows they qualify (2026-10-05).
@@ -812,7 +816,7 @@ wire  [1:0] v99_scanline = (status[5:3] == 3'd3) ? 2'd1 :
                            (status[5:3] == 3'd4) ? 2'd2 :
                            (status[5:3] == 3'd5) ? 2'd3 : 2'd0;
 wire        v99_cmd_v9938 = status[127];   // OSD: HS=0 command waits of the V9938 (v9968_cmdwait)
-wire        v99_geo_hmmv  = status[45];    // OSD: Geo3D flat rows as HMMV in SCREEN 8 (35 until 2026-12-31: slot B's mapper)
+wire        v99_geo_hmmv  = status[59];    // OSD: Geo3D flat rows as HMMV in SCREEN 8 (35 until 2026-12-31: slot B's mapper)
 wire  [3:0] v99_tdm_ph;
 wire        v99_req, v99_we, v99_grant, v99_rvalid;
 wire [19:0] v99_addr; wire [31:0] v99_wdata, v99_rdata; wire [3:0] v99_be;
@@ -1179,11 +1183,10 @@ wire  [1:0] scc_en   = ~status[61:60];   // menu is On,Off so 0 = enabled
 // CONF_STR rows are gone and this folds to a constant, costing nothing.
 `ifdef SCC_DIAG
 wire  [4:0] scc_ch_en = ~status[69:65];
-wire  [3:0] kbd_layout = 4'd0;             // the same bits: no PC keyboard row in this build
 `else
 wire  [4:0] scc_ch_en = 5'b11111;
-wire  [3:0] kbd_layout = status[68:65];    // 0 = positional, else PC layout + 1
 `endif
+wire  [3:0] kbd_layout = {3'd0, status[117]};   // 0 = positional, else PC layout + 1 (1 = US)
 wire        psg_mute = status[62];
 wire        opll_mute= status[63];
 wire [15:0] cpu_addr;

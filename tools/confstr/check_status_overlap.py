@@ -13,12 +13,16 @@ Equal ranges are allowed -- the same field shown on two pages, or the H/h
 alternatives of one row -- but are listed when their labels differ, so a reuse
 of the same bits under a new name is still visible.  Two options that no build
 can have together (one under `ifdef X, the other under `ifndef X or its `else)
-do not count.  Exit 1 on a partial overlap, 0 otherwise.
+do not count.  A bit that a sister core uses for something else in the same MSX1.CFG (SISTER
+below) may only be used here under that name.  Exit 1 on either defect, 0 otherwise.
 """
 import re, sys
 
 files = sys.argv[1:] or ["MSX1.sv", "rtl/msx_config.sv"]
 tok = re.compile(r'(?:^|[;"])\s*((?:[HhDd][0-9A-F])*)(?:P\d+)?([OTR])\[(\d+)(?::(\d+))?\],([^,;"]*)')
+#  The V9958 and V9990 cores (nextz80, nextz80_v9990) are also "MSX1" and share its .CFG: an
+#  option put here on such a bit comes up set by the other core, and sets that core's option.
+SISTER = {45: "MoonSound"}
 opts, guards = [], []
 def together(a, b):
     return not any((m, not v) in guards[b] for m, v in guards[a])
@@ -53,6 +57,11 @@ for i, a in enumerate(opts):
             continue
         bad += 1
         print(f"OVERLAP: {a[2]}[{a[1]}:{a[0]}] '{a[3]}' ({a[4]})  x  {b[2]}[{b[1]}:{b[0]}] '{b[3]}' ({b[4]})")
-print(f"{len(opts)} option tokens read, {bad} partial overlap(s)")
+for lo, hi, kind, label, where in opts:
+    for b, name in SISTER.items():
+        if lo <= b <= hi and label != name:
+            bad += 1
+            print(f"SISTER CORE: {kind}[{hi}:{lo}] '{label}' ({where}) is '{name}' in the V9958 and V9990 cores")
+print(f"{len(opts)} option tokens read, {bad} partial overlap(s) or sister-core bit(s)")
 print("STATUS BITS: " + ("PASS" if bad == 0 and len(opts) > 50 else "FAIL"))
 sys.exit(1 if bad or len(opts) <= 50 else 0)
