@@ -32,7 +32,7 @@ def blk(b, sec):
     v = {k: x for k, x in v.items() if x is not None}
     return put_shas(v, b)
 
-machines, layouts = [], collections.OrderedDict()
+machines, layouts, chars = [], collections.OrderedDict(), collections.OrderedDict()
 for f in sorted(glob.glob('Computer/*/*.xml')):
     r = ET.parse(f).getroot()
     if r.tag != 'msxConfig':
@@ -46,6 +46,9 @@ for f in sorted(glob.glob('Computer/*/*.xml')):
         if kb not in layouts:
             layouts[kb] = len(layouts)
         m['kbd'] = layouts[kb]
+        kc = r.findtext('kbd_chars')
+        if kc:
+            m['kch'] = chars.setdefault(kc.strip(), len(chars))
     slots = []
     for pr in r.findall('./primary'):
         for sec in pr.findall('./secondary'):
@@ -82,5 +85,5 @@ for f in sorted(glob.glob('Extension/*.xml')):
         fws.append(put_shas(e, fw))
     machines.append({'name': os.path.basename(f)[:-4], 'vendor': 'Extension', 'kind': 'fw', 'fw': fws})
 
-out = {'layouts': list(layouts.keys()), 'machines': machines}
+out = {'layouts': list(layouts.keys()), 'chars': list(chars.keys()), 'machines': machines}
 print(json.dumps(out, separators=(',', ':')))

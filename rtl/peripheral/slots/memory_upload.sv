@@ -26,9 +26,11 @@ module memory_upload
    output                      sdram_rq,
    output                      bram_rq,
    output logic                kbd_request,
-   output logic          [8:0] kbd_addr,
+   output logic         [10:0] kbd_addr,
    output logic          [7:0] kbd_din,
    output logic                kbd_we,
+   output logic                kbd_chars,         // this upload is the character table (PC keyboard layouts)
+   output logic                kbd_chars_valid,   // the machine has one, and it is complete
    input                 [1:0] sdram_size,
    output logic                load_sram,
    output MSX::block_t         slot_layout[64],
@@ -113,11 +115,23 @@ module memory_upload
          9'h071 : kbd_keypad = 8'hA7;  // keypad .
          9'h15A : kbd_keypad = 8'h77;  // keypad Enter (E0 5A) -> alias of RET
          9'h06A : kbd_keypad = 8'h14;  // JIS yen  (also in the reference pack)
+         9'h051 : kbd_keypad = 8'h25;  // JIS ro            -> the _ (ro) key
+         9'h013 : kbd_keypad = 8'h64;  // JIS katakana/hiragana -> CODE (kana)
+         9'h011 : kbd_keypad = 8'h62;  // left Alt          -> GRAPH (right Alt is AltGr in a PC layout)
+         9'h114 : kbd_keypad = 8'h61;  // right Ctrl        -> CTRL
          default: kbd_keypad = 8'hFF;
       endcase
    endfunction
    state_t state;
    logic  [7:0] conf[16];
+   //  KBD LAYOUT records: conf[12] = kind.  0 (every pack before 2026-12-31): the positional
+   //  table, 512 bytes.  1: part conf[13] of conf[14] (512 bytes each, at most 4) of the
+   //  machine's character table.  Any other kind is read and dropped.  A core without the
+   //  character mode loads every kind as the positional table, so the pack has that one last.
+   wire         kbd_rec_chars = conf[12] == 8'd1 && conf[13] < 8'd4;
+   logic        kbd_skip;
+   logic        kbd_ph = 1'b0;  // byte fetched, write under way
+   logic        kbd_final;       // the character table's last part
    logic  [7:0] fw_conf[8];
    logic  [2:0] pattern;
    logic  [1:0] subslot;   
@@ -358,8 +372,11 @@ module memory_upload
                      end
                      CONFIG_KBD_LAYOUT: begin
                          $display("  LOAD KBD LAYOUT");
-                         kbd_addr <= 9'h0;
-                         kbd_request <= 1'd1;
+                         kbd_addr    <= kbd_rec_chars ? {conf[13][1:0], 9'd0} : 11'd0;
+                         kbd_chars   <= kbd_rec_chars;
+                         kbd_skip    <= conf[12] != 8'd0 && !kbd_rec_chars;
+                         kbd_final   <= kbd_rec_chars && {1'b0, conf[13]} + 9'd1 == {1'b0, conf[14]};
+                         kbd_request <= conf[12] == 8'd0 || kbd_rec_chars;
                          ddr3_rd   <= 1'b1;
                          state     <= STATE_FILL_KBD;
                      end
@@ -426,17 +443,20 @@ module memory_upload
                end
             end
             STATE_FILL_KBD: begin
-               if (kbd_we) begin
+               if (kbd_ph) begin
+                  kbd_ph <= 1'b0;
                   kbd_we <= 1'b0;
-                  kbd_addr <= kbd_addr + 9'd1;
-                  if (kbd_addr == 9'h1FF) begin
+                  kbd_addr[8:0] <= kbd_addr[8:0] + 9'd1;
+                  if (kbd_addr[8:0] == 9'h1FF) begin
                      kbd_request <= 0;
+                     if (kbd_final) kbd_chars_valid <= 1'b1;
                      state <= STATE_READ_CONF;
                   end
                end else begin
-                  kbd_din <= (ddr3_dout == 8'hFF) ? kbd_keypad(kbd_addr) : ddr3_dout;
-                  kbd_we  <= 1'b1;
-                  if (kbd_addr != 9'h1FF) begin
+                  kbd_din <= (ddr3_dout == 8'hFF && !kbd_chars) ? kbd_keypad(kbd_addr[8:0]) : ddr3_dout;
+                  kbd_we  <= ~kbd_skip;
+                  kbd_ph  <= 1'b1;
+                  if (kbd_addr[8:0] != 9'h1FF) begin
                      ddr3_rd <= 1'b1;
                   end
                end
@@ -739,6 +759,9 @@ module memory_upload
          state <= STATE_CLEAN;
          kbd_request           <= 1'b0;
          kbd_we                <= 1'b0;
+         kbd_ph                <= 1'b0;
+         kbd_chars             <= 1'b0;
+         kbd_chars_valid       <= 1'b0;
          ram_ce                <= 1'b0;
          ddr3_request          <= 1'b0;
          ddr3_addr             <= 0;

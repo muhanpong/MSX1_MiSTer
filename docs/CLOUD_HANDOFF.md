@@ -105,6 +105,19 @@ never merged back (about 700 commits apart); take single fixes by hand.
    PSG and RTC are the same on `nextz80_v9990` and `nextz80` and still to be taken there, with the
    interlace field flag (`VGA_F1`, upstream 71350cd9, 5daa4e59) and the VBLANK line with R#18
    (9b4e1ae4, to be reproduced first).
+9. **For the rbf after 20261231a, in the source, in no rbf yet:**
+   - PC keyboard layouts (upstream's `keyboard.sv` and `tools/CreateKeyMap`, main of 2026-12-28): a key
+     types the character of the PC layout, whatever keys the machine needs for it. Eight layouts; the
+     machine's table comes in the pack (`<kbd_chars>`), so it needs packs made after 2026-12-31. Old packs
+     and old cores keep working: `tools/CreateKeyMap/README.md`, "In a pack". By position as before when
+     the OSD row is at 0. Left Alt = GRAPH, right Ctrl = CTRL and the JIS ro and kana keys are new in both
+     modes (`memory_upload.sv kbd_keypad`).
+     **The OSD row `PC keyboard` (status 68:65) exists only in a build without `SCC_DIAG`**, whose
+     channel mutes hold the only four free bits in a row; the release .qsf defines `SCC_DIAG=1`.
+     Which of the two a release has is the user's decision, not made yet.
+     To publish with that rbf, not before: `packbuilder.html` to `muhanpong.github.io` (`stable`) and
+     `releases/MSX_Pack_Forge.html`.
+   - Geo3D fill moved from status 35 to 45: 35 was the top bit of slot B's mapper.
 
 Facts worth knowing before touching the V9968:
 - Its line interrupt window is screen lines -1..233 whatever the mode (`vdp_timing_control_ssg.v`
@@ -187,6 +200,10 @@ OUT=/tmp/tpcm sim/turbor_pcm/run.sh                               # GATE PASS
 tools/y8960test/build.sh                                          # prints the ROM's sha1
 (cd tools/CreateMSXpack && TMPDIR=/tmp ./test_fwpack_all.sh)      # RESULT PASS: every FW pack
 (cd tools/CreateMSXpack && node test_dragdrop.js $PWD/packbuilder.html)   # RESULT PASS
+node tools/CreateMSXpack/test_allpacks_synth.js                   # ALLPACKS RESULT PASS: page = Python, every pack
+python3 tools/confstr/check_status_overlap.py                     # STATUS BITS: PASS
+python3 -m unittest discover -s tools/CreateKeyMap/tests          # OK
+OUT=/tmp/kb sim/keyboard/run.sh; OUT=/tmp/kbu sim/keyboard/run_upload.sh   # KEYBOARD / KBDUPLOAD RESULT PASS
 OUT=/tmp/gates sim/v9968_vram/run_gates.sh                        # GATES PASS (long)
 ```
 

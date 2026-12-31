@@ -70,8 +70,8 @@ module tb_upload32;
    logic [26:0] ram_addr;
    logic  [7:0] ram_din;
    logic        ram_ce, sdram_rq, bram_rq;
-   logic        kbd_request, kbd_we, load_sram, reset_rq;
-   logic  [8:0] kbd_addr;
+   logic        kbd_request, kbd_we, kbd_chars, kbd_chars_valid, load_sram, reset_rq;
+   logic [10:0] kbd_addr;
    logic  [7:0] kbd_din;
    logic  [1:0] sdram_size = 2'd1;            // 32 MB; +sdsz=2 a 64 MB board
    MSX::block_t        slot_layout[64];
@@ -94,6 +94,7 @@ module tb_upload32;
       .ram_addr(ram_addr), .ram_din(ram_din), .ram_dout(8'h00), .ram_ce(ram_ce),
       .sdram_ready(1'b1), .sdram_rq(sdram_rq), .bram_rq(bram_rq),
       .kbd_request(kbd_request), .kbd_addr(kbd_addr), .kbd_din(kbd_din), .kbd_we(kbd_we),
+      .kbd_chars(kbd_chars), .kbd_chars_valid(kbd_chars_valid),
       .sdram_size(sdram_size), .load_sram(load_sram),
       .slot_layout(slot_layout), .lookup_RAM(lookup_RAM), .lookup_SRAM(lookup_SRAM),
       .bios_config(bios_config), .cart_conf(cart_conf),
@@ -107,7 +108,7 @@ module tb_upload32;
    //    <prefix>.sdram.bin  SDRAM bytes 0..highest written (unwritten = 00)
    //    <prefix>.bram.bin   the 64 kB systemRAM image (SRAM fills)
    //    <prefix>.state.svh  the uploader's outputs as SV assignments
-   //    <prefix>.kbd.txt    the keyboard-layout writes, "addr data" per line
+   //    <prefix>.kbd.txt    the keyboard-layout writes (positional table), "addr data" per line
    logic [7:0] sdimg [1 << 25];             // 32 MB, unwritten = 00
    int         sdtop = 0;
    logic [7:0] bram  [65536];
@@ -124,7 +125,7 @@ module tb_upload32;
          if (int'(ram_addr) > sdtop) sdtop = int'(ram_addr);
       end
       if (ram_ce & bram_rq)  bram[16'(ram_addr)]   = ram_din;
-      if (kbd_we && kbd_n < 8192) begin kbd_a[kbd_n] = kbd_addr; kbd_d[kbd_n] = kbd_din; kbd_n++; end
+      if (kbd_we && !kbd_chars && kbd_n < 8192) begin kbd_a[kbd_n] = kbd_addr[8:0]; kbd_d[kbd_n] = kbd_din; kbd_n++; end
    end
    task automatic dump(input string pfx);
       int fd, top;

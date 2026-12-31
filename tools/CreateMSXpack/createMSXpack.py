@@ -118,6 +118,20 @@ def create_MSX_block(primary, secondary, values):
         head.append(0)
     return head
 
+def create_MSX_kbd_chars(table) :
+    #  The machine's character table (PC keyboard layouts; tools/CreateKeyMap) in KBD LAYOUT
+    #  records of 512 bytes: byte 12 = kind 1, 13 = part, 14 = number of parts.  They go in front
+    #  of the positional one (kind 0): a core that knows no kinds loads each of them as the
+    #  positional table, and the last one wins.
+    parts = (len(table) + 511) // 512
+    assert 1 <= parts <= 4
+    out = bytearray()
+    for i in range(parts) :
+        head = create_MSX_block(0, 0, {'type':"KBD LAYOUT", 'count':0})
+        head[12], head[13], head[14] = 1, i, parts
+        out += head + table[512 * i : 512 * i + 512].ljust(512, b'\0')
+    return out
+
 def create_MSX_config(config) :
     
     head = bytearray()
@@ -290,6 +304,9 @@ def createMSXpack(root, fileHandle) :
 
         kbd_layout = root.find('kbd_layout')
         if kbd_layout is not None:
+            kbd_chars = root.find('kbd_chars')
+            if kbd_chars is not None:
+                fileHandle.write(create_MSX_kbd_chars(base64.b64decode(kbd_chars.text)))
             values = {'type':"KBD LAYOUT", 'count':0}           
             head = create_MSX_block(0,0,values) 
             #print(' '.join([f'{byte:02X}' for byte in head[3:15]]) + " -/- " + str(values))

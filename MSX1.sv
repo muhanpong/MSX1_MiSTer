@@ -499,6 +499,14 @@ localparam CONF_STR = {
    "-;",
    "O[16:15],JoyMega Pad,Off,Port A,Port B,Both;",
    "O[55],JoyMega Buttons,6,3;",
+`ifndef SCC_DIAG
+   //  What the host keyboard types: by position (the key where the MSX has it), or the character
+   //  of a PC layout (rtl/peripheral/keyboard.sv; the pack carries the machine's character table).
+   //  The entries follow tools/CreateKeyMap/core/kbd_tables.json.  Four bits in a row are free only
+   //  where SCC_DIAG has its channel mutes, so a build has one or the other; 68:65 are 0 in the
+   //  board's .CFG, and 0 = by position, as before.
+   "O[68:65],PC keyboard,Positional,US,UK,German,French,Spanish,Czech QWERTZ,Czech QWERTY,Japanese;",
+`endif
    "O[43],Pause on OSD,No,Yes;",
    "T[44],Pause;",
    "-;",
@@ -1171,8 +1179,10 @@ wire  [1:0] scc_en   = ~status[61:60];   // menu is On,Off so 0 = enabled
 // CONF_STR rows are gone and this folds to a constant, costing nothing.
 `ifdef SCC_DIAG
 wire  [4:0] scc_ch_en = ~status[69:65];
+wire  [3:0] kbd_layout = 4'd0;             // the same bits: no PC keyboard row in this build
 `else
 wire  [4:0] scc_ch_en = 5'b11111;
+wire  [3:0] kbd_layout = status[68:65];    // 0 = positional, else PC layout + 1
 `endif
 wire        psg_mute = status[62];
 wire        opll_mute= status[63];
@@ -1615,8 +1625,8 @@ wire nvbak_guard;
 wire  [7:0] upload_ram_din, config_msx;
 wire [26:0] upload_ram_addr;
 wire  [7:0] kbd_din;
-wire  [8:0] kbd_addr;
-wire        kbd_request, kbd_we;
+wire [10:0] kbd_addr;
+wire        kbd_request, kbd_we, kbd_chars, kbd_chars_valid;
 wire        load_sram;
 wire  [1:0] rom_loaded;
 wire  [1:0] rom_big;
@@ -1649,6 +1659,8 @@ memory_upload memory_upload(
     .kbd_addr(kbd_addr),
     .kbd_din(kbd_din),
     .kbd_we(kbd_we),
+    .kbd_chars(kbd_chars),
+    .kbd_chars_valid(kbd_chars_valid),
     .sdram_size(sdram_size),
     .slot_layout(slot_layout),
     .lookup_RAM(lookup_RAM),

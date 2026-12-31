@@ -47,7 +47,8 @@ module tb_keypad;
       .clk(clk), .reset(reset),
       .ps2_key(ps2_key),
       .kb_row(kb_row), .kb_data(kb_data),
-      .kbd_addr(9'd0), .kbd_din(8'd0), .kbd_we(1'b0), .kbd_request(1'b0)
+      .layout(4'd0), .kana(1'b0), .ctrl_stop(),
+      .kbd_addr(11'd0), .kbd_din(8'd0), .kbd_we(1'b0), .kbd_request(1'b0), .kbd_chars(1'b0), .kbd_chars_valid(1'b0)
    );
 
    int errors = 0;

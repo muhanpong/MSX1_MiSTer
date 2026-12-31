@@ -58,7 +58,7 @@ module tb_device_reload;
    logic        ram_ce, sdram_rq, bram_rq;
    logic        sdram_ready = 1'b1;      // never stall the fill path
    logic        kbd_request, kbd_we, load_sram, reset_rq;
-   logic  [8:0] kbd_addr;
+   logic [10:0] kbd_addr;
    logic  [7:0] kbd_din;
    logic  [1:0] sdram_size = 2'd2;
    MSX::block_t        slot_layout[64];

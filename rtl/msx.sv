@@ -119,9 +119,12 @@ module msx
    input MSX::lookup_SRAM_t lookup_SRAM[4],
    //KBD
    input                    kbd_request,
-   input              [8:0] kbd_addr,
+   input             [10:0] kbd_addr,
    input              [7:0] kbd_din,
    input                    kbd_we,
+   input                    kbd_chars,
+   input                    kbd_chars_valid,
+   input              [3:0] kbd_layout,       // OSD: 0 positional, else PC layout + 1
    output            [26:0] flash_addr,
    output             [7:0] flash_din,
    output                   flash_req,
@@ -1228,7 +1231,11 @@ keyboard msx_key
    .kbd_addr(kbd_addr),
    .kbd_din(kbd_din),
    .kbd_we(kbd_we),
-   .kbd_request(kbd_request)
+   .kbd_request(kbd_request),
+   .kbd_chars(kbd_chars),
+   .kbd_chars_valid(kbd_chars_valid),
+   .layout(kbd_layout),
+   .kana(~psg_iob[7])          // PSG port B bit 7 = 0: the KANA / CODE LED is lit
 );
 
 // Buttons past the second trigger press keys instead -- see joykey.sv.  Either

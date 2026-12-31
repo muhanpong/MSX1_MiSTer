@@ -40,7 +40,9 @@ they are small once the parts the builder never reads are dropped:
 | the page, data embedded | 104 KB |
 
 `kbd_layout` is 66 KB of base64 across 99 files and is **the same layout in every
-one**, so it is stored once and referenced by index.
+one**, so it is stored once and referenced by index. `kbd_chars`, the machine's character
+table for the PC keyboard layouts (`tools/CreateKeyMap/README.md`), is stored the same way:
+11 tables for 92 machines.
 
 ## Regenerating after an XML or ROM-table change
 
@@ -51,6 +53,9 @@ one**, so it is stored once and referenced by index.
 
 A page whose DATA is older than the XMLs offers packs the XMLs retired and lacks the
 ones they added; the test fails on exactly that before it compares a single byte.
+
+`node test_allpacks_synth.js` compares every pack of the page with `createMSXpack.py` on made-up
+ROMs, so it needs no ROM store; `test_packbuilder.sh` compares the packs your ROMs can build.
 
 The block tables (`BLOCK_TYPES`, `MAPPER_TYPES`, `CONFIG_TYPES`, …) are duplicated in
 the page and must track `createMSXpack.py`. They are ordered lists whose index *is* the

@@ -269,7 +269,7 @@ module tb;
    initial begin
       reset_rq = 1'b0; upl_addr = '0; upl_din = '0; upl_ce = 1'b0; upl_sdram_rq = 1'b0;
       upl_bram_rq = 1'b0; upl_load_sram = 1'b0;
-      kbd_request = 1'b0; kbd_addr = '0; kbd_din = '0; kbd_we = 1'b0;
+      kbd_request = 1'b0; kbd_addr = '0; kbd_din = '0; kbd_we = 1'b0; kbd_chars = 1'b0; kbd_chars_valid = 1'b0; kbd_layout = 4'd0;
    end
    task automatic preload();
       string pfx;
