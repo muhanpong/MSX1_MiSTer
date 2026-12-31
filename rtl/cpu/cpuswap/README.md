@@ -121,6 +121,10 @@ the documented value) — the program logs only Z after block I/O.
   OUT (E5h),0` or BIOS `CHGCPU` (Turbo R features On).  OSD `O[118]` "CPU (turbo
   R)" drives `turbor.set_stb/set_r800` when the menu closes and the choice changed,
   and again after every reset (the S1990 resets to Z80).
+- **Contexts.** `indep` = `turbor_en`: on a turbo R pack no state is copied, each core goes on
+  where it stopped, and NextZ80's first entry after a reset loads the R800's reset image
+  (PC 0000h).  `copy` (the OSD's forced switch) brings the copy back for one hand-over.
+  Bench: `sim/indep/run.sh`.
 - **Bus.** Owner's strobes, forced idle while `busy`; address/data muxed by
   `use_nz`.  NextZ80 through `nz_bus` (`RESET` tied 0: LOAD is the only entry; a
   reset sample taken while frozen would survive LOAD).

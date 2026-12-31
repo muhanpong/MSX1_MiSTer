@@ -25,6 +25,7 @@ MSX BIOS reference (map.grauw.nl `msxbios.php`).
 | 0180h CHGCPU | `D3 E5 C9` — the fetch arms a one-shot so this `OUT (E5h),A` takes the BIOS format (A = LED 0 0 0 0 0 m m) |
 | 0183h GETCPU | `DB E5 C9` — the fetch arms a one-shot so this `IN A,(E5h)` returns 0/1/2 |
 | 0186h PCMPLY | `?? C9 00` — the fetch of 0186h is **parked** and `pcm_play.sv` plays the sample run; the opcode handed back afterwards is `37h` SCF (aborted) or `B7h` OR A (clean), so carry is the abort flag.  Nothing to play (BC = 0, or VRAM) is never parked and reads `B7h` |
+| | With `real_chgcpu` = 1 (msx.sv, since the CPUs keep their own registers) 0180h-0185h are the pack's own BIOS; the two stubs are for a hand-over that copies the state |
 | 0189h PCMREC | `B7 C9 00` — **stub**: returns, carry clear |
 
 The overlay applies only while the access decodes to slot 0-0 page 0

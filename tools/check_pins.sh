@@ -18,6 +18,7 @@
 #  against a blessed list and fails only on additions.  Adding a legitimate one
 #  means running BLESS=1 and saying why in the commit.
 set -eu
+export LC_ALL=C      # comm needs both lists in one sort order
 cd "$(dirname "$0")/.."
 [ -s sim/fullsys/gen/filelist.txt ] || sim/fullsys/prep.sh > /dev/null
 
@@ -43,6 +44,7 @@ if [ "${BLESS:-0}" = 1 ]; then
 fi
 [ -e "$BASE" ] || { echo "RESULT FAIL: no $BASE -- run BLESS=1 tools/check_pins.sh once"; exit 1; }
 
+sort -u "$BASE" > "$OUT/base.txt"; BASE=$OUT/base.txt
 NEW=$(comm -13 "$BASE" "$OUT/now.txt")
 if [ -n "$NEW" ]; then
    echo "RESULT FAIL: a port was added to a module and left unconnected at its instance:"

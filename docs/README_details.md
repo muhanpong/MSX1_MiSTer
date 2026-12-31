@@ -343,6 +343,14 @@ Any other pack gets none of it, whatever the OSD says.
   run time, the way the S1990 does it: by software (`OUT E5h`, the BIOS `CHGCPU`) or from
   the OSD's `CPU (turbo R)`: `Auto` (software decides), `Force Z80`, `Force R800`. The OSD
   choice is applied when the menu closes. A popup says which CPU the machine has settled on.
+- **Two CPU contexts (rbf after 20261229a).** As on a real turbo R, each CPU keeps its own registers:
+  a hand-over freezes the one deselected and the other resumes where *it* stopped; the first
+  time the R800 is selected it starts at `0000h`, and the pack's own `CHGCPU`/`GETCPU` run
+  (no BIOS stub). Software that switches with an `OTIR` to the S1990 and lets the frozen CPU
+  finish it later (*Wonder Boy in Monster World*) now runs on the R800; before, the hand-over
+  copied the state and such a program fell straight back to the Z80. The OSD's forced switch
+  still copies the state (it lands at an arbitrary point). The V9990 build has had this since
+  20261031a.
 - `R800 Speed`: `7.16MHz` or `21.5MHz`. `R800 VDP access wait` spaces R800 writes to the VDP
   the way a real turbo R does (`8.66us`, the default) -- on the V9958 build, without it R800
   software that writes the VDP back to back drops data (the V9968 build does not drop writes;

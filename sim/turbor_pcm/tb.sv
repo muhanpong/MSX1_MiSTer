@@ -17,7 +17,7 @@ module tb;
    wire io_sel, mute_all, mem_ov; wire [7:0] dout, pcm_dac;
    turbor dut (.clk(clk), .reset(reset), .en(en), .ce_3m58(ce),
       .a(a), .din(din), .mreq_n(mreq_n), .iorq_n(iorq_n), .rd_n(rd_n), .m1_n(m1_n),
-      .iowr_stb(iowr), .main_rom0(1'b0), .mem_ov(mem_ov), .io_sel(io_sel), .dout(dout),
+      .iowr_stb(iowr), .main_rom0(1'b0), .real_chgcpu(1'b1), .mem_ov(mem_ov), .io_sel(io_sel), .dout(dout),
       .set_stb(1'b0), .set_r800(1'b0), .r800(), .dram(), .pcm_dac(pcm_dac), .mute_all(mute_all),
       .cpu_reg(212'd0), .ctrl_stop(1'b0), .pace_n(1'b1), .d_to_cpu(8'hFF),
       .pcm_busy(), .pcm_bus_own(), .pcm_a(), .pcm_mreq_n(), .pcm_rd_n(),
