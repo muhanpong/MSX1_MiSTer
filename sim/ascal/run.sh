@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#  sys/ascal.vhd against an older one, pixel by pixel (see tb.sv).  About 10 min on 4 cores.
+#  sys/ascal.vhd against an older one, pixel by pixel (see tb.sv).  About 3 min on 4 cores.
 #      sim/ascal/run.sh [case]...       env: OLD=<commit with the old file> OUT=<dir>
 #  Written for upstream's 50825d25 / 811fc6e5 (MiSTer-devel/MSX_MiSTer, 2026-12-28): "the
 #  picture is the same and comes three HDMI clocks later".  neg480 flips one input bit of one
@@ -32,8 +32,10 @@ one() { "$OUT/obj/tb" ${C[$1]} > "$OUT/$1.txt" 2>&1; echo "$1: $(grep '^frame' "
 for c in "$@"; do while [ "$(jobs -rp | wc -l)" -ge 3 ]; do wait -n; done; one "$c" & done; wait
 ok=1
 for c in "$@"; do
-   #  frames 2.. (frame 1 is still black)
-   s=$(awk '/^frame ([2-9]|[1-9][0-9]):/ { n++; if ($0 !~ /differ 0,.*sync errors 0/ || $0 ~ /not black 0,/) b++ } END { print (n < 2) ? "short" : (b ? "differ" : "same") }' "$OUT/$c.txt")
+   #  frames 2.. must match; the picture starts in frame 2 or 3 (a large input takes longer), from then
+   #  on no frame may be black, and two frames with a picture are the least that counts
+   s=$(awk '/^frame ([2-9]|[1-9][0-9]):/ { if ($0 !~ /differ 0,.*sync errors 0$/) d++; if ($0 !~ /not black 0,/) n++; else if (n) b++ }
+            END { print d ? "differ" : b ? "black" : (n < 2) ? "short" : "same" }' "$OUT/$c.txt")
    w=same; [ "$c" = neg480 ] && w=differ; [ "$s" = $w ] || { echo "$c: $s, want $w"; ok=0; }
 done
 [ $ok = 1 ] && echo "GATE PASS" || { echo "GATE FAIL"; exit 1; }
