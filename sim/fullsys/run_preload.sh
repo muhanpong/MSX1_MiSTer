@@ -7,6 +7,7 @@
 #      tdm128: sdram_tdm in the 128 MB board map (two chips), sdram_size 3
 #      env: ROMB=<file> MAPB=<n> TYPA=<n> TYPB=<n> (slot B ROM, mapper, OSD slot types)
 #           OUT=<dir>  V9968=1 (MSX_V9968 build)  MOONSOUND=1 (OSD MoonSound on)  EXTRA="+plusargs"  XDEFS="-D..."  VFLAGS="--threads 4"
+#           FILELIST=<file> (another source list, for a mutant; default gen/filelist.txt)
 #  Validated against a normal upload run: see docs/handoff_20261013b_tdm_boot.md 7.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -31,7 +32,7 @@ A=("+pack=$PACK" +sdsz=$SDSZ +limit=4000000 "+dump=$OUT/pre")
 "$OUT/u/tbu" "${A[@]}" > "$OUT/upload.log" 2>&1
 grep -E "^dump:|FILL|UPLOAD32" "$OUT/upload.log" | tail -4
 #  2. the machine
-FILES=$(grep -v 'rtl/peripheral/sdram\(_tdm\)\?\.sv$' "$GEN/filelist.txt" | grep -v 'memory_upload\.sv$' | tr '\n' ' ')
+FILES=$(grep -v 'rtl/peripheral/sdram\(_tdm\)\?\.sv$' "${FILELIST:-$GEN/filelist.txt}" | grep -v 'memory_upload\.sv$' | tr '\n' ' ')
 DEFS="-DPRELOAD -DPRELOAD_SVH=\"$OUT/pre.state.svh\""
 [ "$MODE" = tdm ] && DEFS="$DEFS -DTDM"
 [ "$MODE" = tdm128 ] && DEFS="$DEFS -DTDM128"

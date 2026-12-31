@@ -1035,7 +1035,9 @@ assign slot =    ~map_valid         ? 2'b00         :
 //  -----------------------------------------------------------------------------
 //  -- IO Decoder
 //  -----------------------------------------------------------------------------
-wire psg_n  = ~((a[7:3] == 5'b10100)   & ~iorq_n & m1_n);
+//  A0h-A7h, but only A0h-A3h on a turbo R (FS-A1ST / FS-A1GT: A4h-A7h are the PCM
+//  and the pause port; an OUT (A4h) latched a PSG register number, an OUT (A5h) wrote it).
+wire psg_n  = ~((a[7:3] == 5'b10100)   & ~iorq_n & m1_n & ~(turbor_en & a[2]));
 wire ppi_n  = ~((a[7:3] == 5'b10101)   & ~iorq_n & m1_n);
 wire vdp_en =   (a[7:3] == 5'b10011)   & ~iorq_n & m1_n ;
 wire rtc_en =   (a[7:1] == 7'b1011010) & ~iorq_n & m1_n & bios_config.MSX_typ == MSX2;
@@ -1205,7 +1207,7 @@ assign d_to_cpu = rd_n              ? 8'hFF           :
                   prn_en            ? 8'h00           :   // printer: always ready
 
                   y8960_dout_io     ? d_from_slots    :   // Y8960 register read (SSG2 at A2h, OPM status, timer)
-                  ~psg_n            ? d_from_psg      :
+                  ~psg_n            ? (a[1:0] == 2'b10 ? d_from_psg : 8'hFF) :   // A2h only
                   ~ppi_n            ? d_from_8255     :
                   ms_any_cs               ? ms_dout   :
                   cheat_act         ? cheat_value     :   // standard .gg cheat override (memory reads)
@@ -1314,8 +1316,11 @@ end
 wire psg_e = !(!u21_2_q | ce_cpu) | psg_n;
 //  Y8960 Cartridge: 7FF0h (address) / 7FF1h (data) in its slot write this PSG too.
 //  jt49_bus takes BDIR/BC1 on raw clk21m, so the write strobe itself is enough.
-wire psg_bc   = !(a[0] | psg_e) | (y8960_ssg_mio_wr & ~a[0]);
-wire psg_bdir = !(a[1] | psg_e) |  y8960_ssg_mio_wr;
+//  Writes: A0h latches the register number, A1h writes it.  A read changes nothing
+//  and only A2h answers (openMSX MSXPSG; upstream 577fff84).  The strobe came from the
+//  address alone, so IN A,(A0h) latched and IN A,(A1h) wrote whatever was on the bus.
+wire psg_bc   = (~psg_e & ~a[0] & (a[1] ? ~rd_n : ~wr_n)) | (y8960_ssg_mio_wr & ~a[0]);
+wire psg_bdir = (~psg_e & ~a[1] & ~wr_n)                  |  y8960_ssg_mio_wr;
 jt49_bus PSG
 (
    .rst_n(~reset),

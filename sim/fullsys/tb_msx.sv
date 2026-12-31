@@ -45,6 +45,9 @@ module tb;
 `ifdef YPROBE
  `define PROBEPATCH
 `endif
+`ifdef XPROBE
+ `define PROBEPATCH
+`endif
 `ifdef MSX_V9968
  `ifndef TDM
   `define TDM
@@ -1583,6 +1586,39 @@ module tb;
       end
    end
    final if (!yp_done) $display("YPROBE RESULT FAIL (not finished: %0d bytes, %0d bad)", yp_n, yp_bad);
+`endif
+`ifdef XPROBE
+   //  -DXPROBE: any small program (+kprobe=<hex>, over the BIOS) that reports with
+   //  OUT (2Fh) and ends with OUT (2Eh),0Fh; +want=<hex>: one "value mask" pair per byte.
+   //  sim/fullsys/psgprobe is the first user.
+   int   xp_n = 0, xp_bad = 0, xp_nw = 0; logic xp_done = 1'b0;
+   logic xp_q2e = 1'b0, xp_q2f = 1'b0;
+   logic [7:0] xp_want [64], xp_mask [64];
+   wire  xp_w2e = ~MSX.iorq_n & ~MSX.wr_n & MSX.m1_n & (MSX.a[7:0] == 8'h2E);
+   wire  xp_w2f = ~MSX.iorq_n & ~MSX.wr_n & MSX.m1_n & (MSX.a[7:0] == 8'h2F);
+   wire [7:0] xp_d = MSX.d_from_cpu;
+   initial begin
+      string f; int fd, v, m;
+      if (!$value$plusargs("want=%s", f)) $fatal(1, "-DXPROBE needs +want=<hex>");
+      fd = $fopen(f, "r"); if (fd == 0) $fatal(1, "cannot open %s", f);
+      while (xp_nw < 64 && $fscanf(fd, "%h %h", v, m) == 2) begin xp_want[xp_nw] = 8'(v); xp_mask[xp_nw] = 8'(m); xp_nw++; end
+      $fclose(fd);
+   end
+   always @(posedge clk21m) begin
+      xp_q2e <= xp_w2e; xp_q2f <= xp_w2f;
+      if (xp_w2f & ~xp_q2f) begin
+         automatic bit ok = (xp_n < xp_nw) && (((xp_d ^ xp_want[xp_n % 64]) & xp_mask[xp_n % 64]) == 8'h00);
+         $display("xprobe: byte %0d = %02x %s", xp_n, xp_d, ok ? "ok" : $sformatf("BAD, want %02x", xp_want[xp_n % 64]));
+         if (!ok) xp_bad++;
+         xp_n++;
+      end
+      if (xp_w2e & ~xp_q2e & (xp_d == 8'h0F)) begin
+         xp_done = 1'b1;
+         $display("XPROBE RESULT %s (%0d bytes, %0d bad)", (xp_nw != 0 && xp_n == xp_nw && xp_bad == 0) ? "PASS" : "FAIL", xp_n, xp_bad);
+         $finish;
+      end
+   end
+   final if (!xp_done) $display("XPROBE RESULT FAIL (not finished: %0d bytes, %0d bad)", xp_n, xp_bad);
 `endif
 `ifdef RPROBE
    //  -DRPROBE (sim/fullsys/rprobe/rprobe.asm, through +kprobe=<hex>): phases from
