@@ -90,6 +90,20 @@ never merged back (about 700 commits apart); take single fixes by hand.
    code changed too, the turbo R's own PCM, MSX-AUDIO and MoonSound titles without the Y8960.
    Older: Stadium Hero V9968 self-check ROMs (border colour), the V9990 Reset & Detach boot
    failure (plain OSD reset / V9990 off), the synthesized Nextor MegaFlashROM image with a VHD.
+8. **After rbf 20261229a, in the source, no rbf yet (2026-12-31).** From the review of upstream
+   `MiSTer-devel/MSX_MiSTer` (main 5c2ea97d, 2026-12-28; 672 commits this fork does not have, taken one by one):
+   - `sys/ascal.vhd` is upstream's 811fc6e5 (50825d25 "shorten the long timing paths" + 811fc6e5): the HDMI
+     clock missed in 9 of 25 V9968 fits. Same picture, three HDMI clocks later: `sim/ascal/run.sh`.
+     The rest of `sys/` stays (upstream's new hps_io changes `ioctl_addr` at the end of a download).
+   - PSG: A0h-A3h only on a turbo R (an OUT to the PCM ports A4h / A5h also hit the PSG), and a read
+     changes nothing (upstream 577fff84): `sim/fullsys/psgprobe/run.sh`.
+   - RTC: no date carry at noon in 12 hour mode, CR in every block, block 1 reads back (upstream
+     17194499, 0f08067e; own code): `sim/run_rtc.sh`.
+   - The two CPU contexts of a turbo R, from `nextz80_v9990` (ed6e878, board-OK there since 20261031a):
+     `rtl/cpu/cpuswap/sim/indep/run.sh`.
+   PSG and RTC are the same on `nextz80_v9990` and `nextz80` and still to be taken there, with the
+   interlace field flag (`VGA_F1`, upstream 71350cd9, 5daa4e59) and the VBLANK line with R#18
+   (9b4e1ae4, to be reproduced first).
 
 Facts worth knowing before touching the V9968:
 - Its line interrupt window is screen lines -1..233 whatever the mode (`vdp_timing_control_ssg.v`
