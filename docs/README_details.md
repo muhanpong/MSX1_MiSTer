@@ -42,6 +42,8 @@ standard OSD cheats, extended saves, and a number of VDP accuracy fixes.
   *Alex Moncks' 3D engine on ports 9Dh/9Fh at 42.95 MHz.*
   - OSD `Geo3D fill (SCREEN 8)`: LINE(기본) / HMMV. HMMV를 고르면 SCREEN 8에서 면의 가로줄을 HMMV 한 번으로 칠해 그리기가 약 2배 빨라진다(이 코어에만 있는 옵션)
     *OSD `Geo3D fill (SCREEN 8)`: LINE (default) / HMMV. With HMMV a face row in SCREEN 8 goes out as one HMMV, about twice as fast (an option of this core only).*
+    20261231a까지는 이 옵션이 슬롯 B `Mapper type`과 상태 비트 하나를 같이 썼다: 슬롯 B 매퍼를 `R-TYPE`부터의 항목으로 고르면 HMMV가 켜지고, HMMV를 켜면 슬롯 B 매퍼가 바뀌었다. 다음 rbf부터 따로 저장되며, 저장해 둔 HMMV 설정은 LINE으로 돌아간다
+    *Up to 20261231a this option shared a status bit with slot B's `Mapper type`: a mapper from `R-TYPE` on switched HMMV on, and HMMV changed slot B's mapper. From the next rbf it has its own bit; a saved HMMV goes back to LINE.*
   - Geo3D 데모는 내장 98h 판을 쓴다. 데모의 ASCII16 롬은 자동 판별이 틀리므로 OSD 매퍼를 `ASCII16X`로 고르거나 파일 오프셋 10h에 `ASCII16X` 헤더를 넣는다
     *Use the internal 98h builds of the demos. Auto-detect gets their ASCII16 ROMs wrong: pick `ASCII16X` in the OSD mapper menu, or put an `ASCII16X` header at file offset 10h.*
 - **SDRAM 128.86MHz** — 고정 12클럭 TDM 컨트롤러(`rtl/peripheral/sdram_tdm.sv`). V9968 VRAM은 bank 3 전용 슬롯을 쓴다

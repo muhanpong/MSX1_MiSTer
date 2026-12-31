@@ -18,7 +18,7 @@
 
 - `geo3d_engine.v`: input `fill_hmmv`; when set and LOP = IMP, a filled face's row is issued as
   HMMV (DX, DY, NX = pixels, NY = 1, CLR, CMD C0h) instead of LINE (NX = pixels - 1, NY = 0,
-  CMD 7xh). `geo3d_bus.v` passes it through. msx.sv drives it from OSD status[35] AND the V9968
+  CMD 7xh). `geo3d_bus.v` passes it through. msx.sv drives it from OSD status[45] (35 until 2026-12-31) AND the V9968
   in SCREEN 8 (1 byte per pixel), so other modes keep LINE.
 - Why: V9968 RTL, HS, SCREEN 8: one-row HMMV 0.34 us + 0.063 us/px, LINE 0.77 + 0.177 us/px
   (cmdcmp/gen_g7.py). NICCC 3D frames 495-505 (sim/geo3d_perf + stream2stim): RUN time per frame

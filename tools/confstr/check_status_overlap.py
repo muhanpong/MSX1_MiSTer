@@ -11,17 +11,25 @@ A's sub-slot fields (O[75:73] / O[78:76], 2026-08-26) and the two wrote each
 other's bits for two weeks (seen on hardware 2026-10-05: Sub-slot 0 read 7).
 Equal ranges are allowed -- the same field shown on two pages, or the H/h
 alternatives of one row -- but are listed when their labels differ, so a reuse
-of the same bits under a new name is still visible.  Exit 1 on a partial
-overlap, 0 otherwise.
+of the same bits under a new name is still visible.  Two options that no build
+can have together (one under `ifdef X, the other under `ifndef X or its `else)
+do not count.  Exit 1 on a partial overlap, 0 otherwise.
 """
 import re, sys
 
 files = sys.argv[1:] or ["MSX1.sv", "rtl/msx_config.sv"]
 tok = re.compile(r'(?:^|[;"])\s*((?:[HhDd][0-9A-F])*)(?:P\d+)?([OTR])\[(\d+)(?::(\d+))?\],([^,;"]*)')
-opts = []
+opts, guards = [], []
+def together(a, b):
+    return not any((m, not v) in guards[b] for m, v in guards[a])
 for f in files:
+    stack = []
     for n, line in enumerate(open(f, encoding="utf-8", errors="replace"), 1):
         code = line.split("//", 1)[0]
+        d = re.match(r'\s*`(ifdef|ifndef|else|endif)\b\s*(\w*)', code)
+        if d and d[1] in ("ifdef", "ifndef"): stack.append((d[2], d[1] == "ifdef"))
+        elif d and d[1] == "else": stack[-1] = (stack[-1][0], not stack[-1][1])
+        elif d: stack.pop()
         for lit in re.findall(r'"([^"]*)"', code):
             for m in tok.finditer(";" + lit):
                 hi = int(m.group(3)); lo = int(m.group(4)) if m.group(4) else hi
@@ -31,11 +39,12 @@ for f in files:
             for m in re.finditer(r'(?:^|;)\s*(?:[HhDd][0-9A-F])*(?:P\d+)?([OTR])([0-9A-V]{1,2}),([^,;"]*)', ";" + lit):
                 bits = [int(c, 32) for c in m.group(2)]
                 opts.append((min(bits), max(bits), m.group(1), m.group(3).strip() or "(no label)", f"{f}:{n}"))
+        guards += [frozenset(stack)] * (len(opts) - len(guards))
 bad = 0
 seen_eq = set()
 for i, a in enumerate(opts):
-    for b in opts[i + 1:]:
-        if a[1] < b[0] or b[1] < a[0]:
+    for j, b in enumerate(opts[i + 1:], i + 1):
+        if a[1] < b[0] or b[1] < a[0] or not together(i, j):
             continue
         if (a[0], a[1]) == (b[0], b[1]):
             if a[3] != b[3] and (a[0], a[1], a[3], b[3]) not in seen_eq:

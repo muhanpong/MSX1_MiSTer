@@ -438,8 +438,10 @@ localparam CONF_STR = {
    //  custom-build options (the upstream build, V9968_UPSTREAM, has neither feature)
    "P1O[127],VDP command speed,V9968,V9938;",
    //  Geo3D draws flat faces row by row; in SCREEN 8 a row can be one HMMV instead of a LINE
-   //  (about 2.7x faster on the V9968). Bit 35 was never an option: saved .CFG = 0 = LINE.
-   "P1O[35],Geo3D fill (SCREEN 8),LINE,HMMV;",
+   //  (about 2.7x faster on the V9968).  Bit 45 since 2026-12-31; it was 35, the top bit of slot
+   //  B's Mapper type (O[35:32], msx_config.sv): HMMV added 8 to the mapper, and the mappers from
+   //  R-TYPE on switched HMMV on.  45 was never an option: saved .CFG = 0 = LINE.
+   "P1O[45],Geo3D fill (SCREEN 8),LINE,HMMV;",
 `endif
 `endif
    //  How long the CPU is held between two VDP port accesses while NextZ80 owns
@@ -802,7 +804,7 @@ wire  [1:0] v99_scanline = (status[5:3] == 3'd3) ? 2'd1 :
                            (status[5:3] == 3'd4) ? 2'd2 :
                            (status[5:3] == 3'd5) ? 2'd3 : 2'd0;
 wire        v99_cmd_v9938 = status[127];   // OSD: HS=0 command waits of the V9938 (v9968_cmdwait)
-wire        v99_geo_hmmv  = status[35];    // OSD: Geo3D flat rows as HMMV in SCREEN 8 (never used before: .CFG = 0 = LINE)
+wire        v99_geo_hmmv  = status[45];    // OSD: Geo3D flat rows as HMMV in SCREEN 8 (35 until 2026-12-31: slot B's mapper)
 wire  [3:0] v99_tdm_ph;
 wire        v99_req, v99_we, v99_grant, v99_rvalid;
 wire [19:0] v99_addr; wire [31:0] v99_wdata, v99_rdata; wire [3:0] v99_be;
