@@ -299,15 +299,17 @@ module tb;
       fd = $fopen({pfx, ".kbd.txt"}, "r");
       n = 0;
       if (fd != 0) begin
-         logic [8:0] ka; logic [7:0] kd;
+         logic [10:0] ka; logic [7:0] kd; logic kc;
          kbd_request = 1'b1;
-         while ($fscanf(fd, "%h %h", ka, kd) == 2) begin
-            @(posedge clk21m); kbd_addr = ka; kbd_din = kd; kbd_we = 1'b1;
+         while ($fscanf(fd, "%h %h %b", ka, kd, kc) == 3) begin
+            @(posedge clk21m); kbd_addr = ka; kbd_din = kd; kbd_chars = kc; kbd_we = 1'b1;
             @(posedge clk21m); kbd_we = 1'b0; n++;
          end
-         @(posedge clk21m); kbd_request = 1'b0;
+         @(posedge clk21m); kbd_request = 1'b0; kbd_chars = 1'b0;
          $fclose(fd);
       end
+      if ($test$plusargs("nokbchars")) kbd_chars_valid = 1'b0;     // as if the pack had no character table
+      void'($value$plusargs("kblayout=%d", kbd_layout));           // the OSD row PC keyboard
       //  The SDRAM controllers spend 200 us in power-up init; a real upload takes far
       //  longer than that.  Released earlier, the CPU read through an uninitialised
       //  controller and the boot split at branch 2 (first validation, 2026-10-14).
@@ -1597,6 +1599,24 @@ module tb;
    wire  xp_w2e = ~MSX.iorq_n & ~MSX.wr_n & MSX.m1_n & (MSX.a[7:0] == 8'h2E);
    wire  xp_w2f = ~MSX.iorq_n & ~MSX.wr_n & MSX.m1_n & (MSX.a[7:0] == 8'h2F);
    wire [7:0] xp_d = MSX.d_from_cpu;
+   //  +keys=<file>: "phase code" per line, code = ps2_key[9:0] {pressed, extended, set-2 code}.
+   //  OUT (2Eh),phase sends that phase's lines, 10 us apart.
+   int key_ph [64], key_n = 0; logic [9:0] key_c [64];
+   initial begin
+      string f; int fd, p, c;
+      if ($value$plusargs("keys=%s", f)) begin
+         fd = $fopen(f, "r"); if (fd == 0) $fatal(1, "cannot open %s", f);
+         while (key_n < 64 && $fscanf(fd, "%d %h", p, c) == 2) begin key_ph[key_n] = p; key_c[key_n] = 10'(c); key_n++; end
+         $fclose(fd);
+      end
+   end
+   logic [7:0] key_rq = 8'd0; logic key_tg = 1'b0;
+   initial forever begin
+      @(key_tg);
+      for (int i = 0; i < key_n; i++) if (key_ph[i] == int'(key_rq)) begin
+         ps2_key = {~ps2_key[10], key_c[i]}; $display("xprobe: phase %0d key %03x", key_rq, key_c[i]); #10000;
+      end
+   end
    initial begin
       string f; int fd, v, m;
       if (!$value$plusargs("want=%s", f)) $fatal(1, "-DXPROBE needs +want=<hex>");
@@ -1612,6 +1632,7 @@ module tb;
          if (!ok) xp_bad++;
          xp_n++;
       end
+      if (xp_w2e & ~xp_q2e & (xp_d != 8'h0F)) begin key_rq <= xp_d; key_tg <= ~key_tg; end
       if (xp_w2e & ~xp_q2e & (xp_d == 8'h0F)) begin
          xp_done = 1'b1;
          $display("XPROBE RESULT %s (%0d bytes, %0d bad)", (xp_nw != 0 && xp_n == xp_nw && xp_bad == 0) ? "PASS" : "FAIL", xp_n, xp_bad);

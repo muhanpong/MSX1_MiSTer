@@ -36,4 +36,5 @@ each record as the positional table and keeps the last. So an old pack works in 
     python3 -m unittest discover -s tools/CreateKeyMap/tests     # tables, machine names, OSD row
     sim/keyboard/run.sh                                          # every key of every layout on the matrix, 11 mutants
     sim/keyboard/run_upload.sh                                   # packs into the core, old packs, old core, 4 mutants
+    sim/fullsys/kbdprobe/run.sh <pack.MSX>                       # German on the whole machine, 2 controls
     node tools/CreateMSXpack/test_allpacks_synth.js              # page = createMSXpack.py for all packs

@@ -111,7 +111,7 @@ never merged back (about 700 commits apart); take single fixes by hand.
      machine's table comes in the pack (`<kbd_chars>`), so it needs packs made after 2026-12-31. Old packs
      and old cores keep working: `tools/CreateKeyMap/README.md`, "In a pack". By position as before when
      the OSD row is at 0. Left Alt = GRAPH, right Ctrl = CTRL and the JIS ro and kana keys are new in both
-     modes (`memory_upload.sv kbd_keypad`).
+     modes (`memory_upload.sv kbd_keypad`). On the whole machine: `sim/fullsys/kbdprobe/run.sh <pack>`.
      **The OSD row `PC keyboard` (status 68:65) exists only in a build without `SCC_DIAG`**, whose
      channel mutes hold the only four free bits in a row; the release .qsf defines `SCC_DIAG=1`.
      Which of the two a release has is the user's decision, not made yet.

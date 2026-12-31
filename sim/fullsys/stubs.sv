@@ -29,7 +29,18 @@ module spram #(parameter addr_width = 8, data_width = 8,
    reg [data_width-1:0] mem [0:(2**addr_width)-1];
    reg [data_width-1:0] q0;
    integer i;
-   initial begin q0 = '0; for (i = 0; i < 2**addr_width; i = i + 1) mem[i] = '0; end
+   integer fd, lo, hi;
+   initial begin
+      q0 = '0; for (i = 0; i < 2**addr_width; i = i + 1) mem[i] = '0;
+      //  the PC layout ROM of keyboard.sv; Quartus takes the same words from kbd_pc.mif
+      if (mem_name == "KBPC") begin
+         fd = $fopen("tools/CreateKeyMap/core/kbd_pc.bin", "rb");
+         if (fd == 0) $fatal(1, "no tools/CreateKeyMap/core/kbd_pc.bin (run from the repository root)");
+         i = 0; lo = $fgetc(fd); hi = $fgetc(fd);
+         while (hi >= 0) begin mem[i] = data_width'({hi[7:0], lo[7:0]}); i = i + 1; lo = $fgetc(fd); hi = $fgetc(fd); end
+         $fclose(fd);
+      end
+   end
    always @(posedge clock) if (enable) begin
       if (wren) mem[address] <= data;
       q0 <= wren ? data : mem[address];
