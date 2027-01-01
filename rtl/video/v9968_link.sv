@@ -15,10 +15,11 @@
 //  2026-12-31, when the second word was still awaited).  No added latency, no handshake:
 //  v_req = vram_valid, vram_rdata_en = v_rvalid.
 //
-//  (a) v_go: t_vdp toggles on every clk_vdp edge; sampled on clk_sdram it repeats
-//      its previous sample exactly on a shared edge (the sample there is the
-//      pre-edge value).  v_go = "the previous clk_sdram edge was shared"; sdram_tdm
-//      starts its first frame on an edge where v_go is high.
+//  (a) v_go: clk_geo (clk_vdp / 2, same PLL, phase 0) rises exactly on the shared edges.
+//      t_geo toggles there and clk_sdram takes it 7.76 ns later, so v_go = "the previous
+//      clk_sdram edge was shared"; sdram_tdm starts its first frame on an edge where v_go
+//      is high.  (Until 2026-12-31 a toggle on clk_vdp, half of whose edges are 3.88 ns
+//      before the clk_sdram edge that takes them: the longest path of several fits.)
 //  (b) the V9968's reset is released on a fixed TDM cycle, RELEASE_PH, after the
 //      frames run; its timing generator then keeps the phase for ever (16-clock VRAM
 //      slot period = 2 frames).  RELEASE_PH is found by sim/v9968_vram: 4 and 5 meet
@@ -34,6 +35,7 @@ module v9968_link #(
 ) (
     input  wire        clk_sdram,
     input  wire        clk_vdp,
+    input  wire        clk_geo,           // clk_vdp / 2, rises on the shared edges
     input  wire        rst,            // core reset, any domain (held for many clocks)
     input  wire        sdram_run,      // sdram_tdm's frames are running (clk_sdram)
     input  wire  [3:0] tdm_ph,
@@ -63,12 +65,18 @@ module v9968_link #(
     output logic [15:0] mon_mis
 );
     //  ── (a) the shared edge ───────────────────────────────────────────────
-    logic t_vdp = 1'b0;
-    always_ff @(posedge clk_vdp) t_vdp <= ~t_vdp;
-    logic s1 = 1'b0, s2 = 1'b0;
-    always_ff @(posedge clk_sdram) begin s1 <= t_vdp; s2 <= s1; end
-    //  s1/s2 are the samples of this edge and the one before: equal = this edge was shared
-    assign v_go = (s1 == s2);
+    logic t_geo = 1'b0;
+    always_ff @(posedge clk_geo) t_geo <= ~t_geo;
+    logic s1 = 1'b0, s2 = 1'b0, g1 = 1'b0, g2 = 1'b0;
+    always_ff @(posedge clk_sdram) begin
+        s1 <= t_geo; s2 <= s1;              // s1 != s2 in the second cycle after a shared edge
+        g1 <= (s1 != s2); g2 <= g1;         // two more: the first cycle after the next one
+    end
+`ifdef V99_MUT_GO           // negative control: the frames start one clk_sdram early
+    assign v_go = g1;
+`else
+    assign v_go = g2;
+`endif
 
     //  ── (b) the V9968's reset ─────────────────────────────────────────────
     logic rel = 1'b0;

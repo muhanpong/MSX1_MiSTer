@@ -25,9 +25,10 @@ module altddio_out #(parameter extend_oe_disable = "OFF", intended_device_family
 endmodule
 
 module tb #(parameter int RELEASE_PH = 0);
-    logic clk_sdram = 1, clk_vdp = 1;     // rising together every 23.28 ns, as the PLL outputs
+    logic clk_sdram = 1, clk_vdp = 1, clk_geo = 1;     // rising together every 23.28 ns, as the PLL outputs
     always #3880 clk_sdram = ~clk_sdram;
     always #5820 clk_vdp   = ~clk_vdp;
+    always #11640 clk_geo  = ~clk_geo;
 
     int m128 = 1, ms = 3, nbytes = 4096, cmd = 0, hs = 0, scr = 5;
     initial begin
@@ -99,7 +100,7 @@ module tb #(parameter int RELEASE_PH = 0);
     wire [31:0] vram_wdata, vram_rdata; wire [3:0] vram_wdata_mask;
     wire [15:0] mon_drop, mon_mis;
     v9968_link #(.RELEASE_PH(RELEASE_PH)) link (
-        .clk_sdram(clk_sdram), .clk_vdp(clk_vdp), .rst(init), .sdram_run(dut.run),
+        .clk_sdram(clk_sdram), .clk_vdp(clk_vdp), .clk_geo(clk_geo), .rst(init), .sdram_run(dut.run),
         .tdm_ph(tdm_ph), .v_go(v_go), .vdp_reset_n(vdp_reset_n),
         .vram_address(vram_address), .vram_write(vram_write), .vram_valid(vram_valid),
         .vram_wdata(vram_wdata), .vram_wdata_mask(vram_wdata_mask),

@@ -80,7 +80,7 @@ module tb #(parameter int RELEASE_PH = 4);
     wire [31:0] vram_wdata, vram_rdata; wire [3:0] vram_wdata_mask;
     wire [15:0] mon_drop, mon_mis;
     v9968_link #(.RELEASE_PH(RELEASE_PH)) link (
-        .clk_sdram(clk_sdram), .clk_vdp(clk_vdp), .rst(init), .sdram_run(dut.run),
+        .clk_sdram(clk_sdram), .clk_vdp(clk_vdp), .clk_geo(clk_geo), .rst(init), .sdram_run(dut.run),
         .tdm_ph(tdm_ph), .v_go(v_go), .vdp_reset_n(vdp_reset_n),
         .vram_address(vram_address), .vram_write(vram_write), .vram_valid(vram_valid),
         .vram_wdata(vram_wdata), .vram_wdata_mask(vram_wdata_mask),

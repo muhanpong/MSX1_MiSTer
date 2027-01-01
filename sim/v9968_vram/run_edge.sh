@@ -5,6 +5,7 @@
 #  2026-12-31 (TDM_MUT_VLATE), whose words and strobe rise 3.88 ns before the V9968's edge.
 #  The V9968's reset release (rel) has the same rule: 11.64 ns with RELEASE_PH 4, 3.88 with the
 #  5 used until then (the control build has both).
+#  A third build starts the frames one clk_sdram early (V99_MUT_GO): it must not pass either.
 #  OUT=<dir>
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
@@ -20,18 +21,21 @@ build() {
     [ -x "$O/$n/tb" ] || echo "BUILD FAIL $n: $(grep -m2 %Error "$O/$n.build.log")"
 }
 build new -GRELEASE_PH=4 & build old -DTDM_MUT_VLATE -GRELEASE_PH=5 & wait
-for n in new old; do "$O/$n/tb" +m128=1 +ms=20 +bytes=1024 > "$O/$n.log" 2>&1 & done; wait
+build go -DV99_MUT_GO -GRELEASE_PH=4
+for n in new old go; do "$O/$n/tb" +m128=1 +ms=20 +bytes=1024 > "$O/$n.log" 2>&1 & done; wait
 fail=0
 for n in new old; do
     echo "$n: $(grep -h 'VRAM RESULT' "$O/$n.log")"; grep -h EDGE "$O/$n.log" | sed 's/^/  /'
     grep -q "VRAM RESULT PASS" "$O/$n.log" || { echo "  FAIL: $n does not run"; fail=1; }
 done
 far() {   # every distance of the crossing is there and >= 7.76
-    local v; v=$(grep -h EDGE "$O/$1.log" | grep -oE '(v_rdata|v_rvalid|rel|valid|addr|we|wdata|mask) [0-9.]+' | sort -u)
-    [ "$(echo "$v" | wc -l)" -eq 8 ] && echo "$v" | awk '$2+0 < 7.759 {bad=1} END{exit bad}'
+    local v; v=$(grep -h EDGE "$O/$1.log" | grep -oE '(v_rdata|v_rvalid|rel|t_geo|valid|addr|we|wdata|mask) [0-9.]+' | sort -u)
+    [ "$(echo "$v" | wc -l)" -eq 9 ] && echo "$v" | awk '$2+0 < 7.759 {bad=1} END{exit bad}'
 }
 far new || { echo "  FAIL: a register of the crossing changes less than 7.76 ns before its sampling edge"; fail=1; }
 grep -q 'EDGE release ns: rel 3.88' "$O/old.log" || { echo "  FAIL: RELEASE_PH 5 is not the 3.88 ns release (negative control broken)"; fail=1; }
+echo "go:  $(grep -hm1 'VRAM RESULT' "$O/go.log")"; grep -h EDGE "$O/go.log" | sed 's/^/  /'
+grep -q "VRAM RESULT PASS" "$O/go.log" && far go && { echo "  FAIL: frames one clk_sdram early pass (negative control broken)"; fail=1; }
 far old && { echo "  FAIL: the old hand-over passes (negative control broken)"; fail=1; }
 [ $fail -eq 0 ] && echo "RESULT PASS: 7.76 ns both ways, the old hand-over has 3.88" || echo "RESULT FAIL"
 exit $fail
