@@ -10,7 +10,7 @@ if [ ! -x "$O/bin/tb" ] || [ -n "${REBUILD:-}" ]; then
     rm -rf "$O/bin"; mkdir -p "$O/bin"
     verilator --binary --timing -j 8 -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-DECLFILENAME -Wno-TIMESCALEMOD \
         -Wno-CASEINCOMPLETE -Wno-PINCONNECTEMPTY -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-UNOPTFLAT \
-        ${XDEF:-} -GRELEASE_PH=5 --top-module tb -Mdir "$O/bin" -o tb \
+        ${XDEF:-} -GRELEASE_PH=4 --top-module tb -Mdir "$O/bin" -o tb \
         $R/rtl/peripheral/sdram_tdm.sv $HERE/../sdram_tdm/sdram_chk.sv $R/rtl/video/v9968_link.sv \
         $R/rtl/video/v9968/*.v $R/rtl/video/v9968_cmdwait.sv $HERE/tb_replay.sv > "$O/build.log" 2>&1
     [ -x "$O/bin/tb" ] || { echo "BUILD FAIL: $(grep -m3 %Error "$O/build.log")"; exit 1; }

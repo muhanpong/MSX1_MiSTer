@@ -14,7 +14,7 @@ build() {  # name defines...
     rm -rf "$O/$n"
     verilator --binary --timing -j 4 -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-DECLFILENAME -Wno-TIMESCALEMOD \
         -Wno-CASEINCOMPLETE -Wno-PINCONNECTEMPTY -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-UNOPTFLAT \
-        "$@" -GRELEASE_PH=5 --top-module tb -Mdir "$O/$n" -o tb \
+        "$@" -GRELEASE_PH=4 --top-module tb -Mdir "$O/$n" -o tb \
         $R/rtl/peripheral/sdram_tdm.sv $HERE/../sdram_tdm/sdram_chk.sv $R/rtl/video/v9968_link.sv \
         $R/rtl/video/v9968/*.v $R/rtl/video/v9968_cmdwait.sv $HERE/tb_v9968_vram.sv > "$O/$n.build.log" 2>&1
     [ -x "$O/$n/tb" ] || { echo "RESULT FAIL: build $n: $(grep -m2 %Error "$O/$n.build.log")"; exit 1; }

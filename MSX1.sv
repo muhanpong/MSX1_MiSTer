@@ -1722,7 +1722,7 @@ wire        upload_active = upload_ram_ce & upload_sdram_rq;
 //  with its address, and nz_bus gives NextZ80 a full clk21m of address lead.
 wire ch2_req_cpu = sdram_ce;
 `ifdef MSX_V9968
-v9968_link #(.RELEASE_PH(5)) v99_link (       // RELEASE_PH 5: sim/v9968_vram (one of 12 works)
+v9968_link #(.RELEASE_PH(4)) v99_link (       // RELEASE_PH 4: sim/v9968_vram (4 and 5 are the same clk_vdp edge)
    .clk_sdram(clk_sdram), .clk_vdp(clk_vdp), .rst(reset), .sdram_run(v99_tdm_run),
    .tdm_ph(v99_tdm_ph), .v_go(v99_go), .vdp_reset_n(v99_reset_n),
    .vram_address(v99_vram_address), .vram_write(v99_vram_write), .vram_valid(v99_vram_valid),

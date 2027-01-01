@@ -9,7 +9,7 @@ O=${OUT:-$SCRATCH/geo3d_perf.$$}; mkdir -p "$O"
 if [ ! -x "$O/obj/tb" ]; then
     verilator --binary --timing -j 4 -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-DECLFILENAME -Wno-TIMESCALEMOD \
         -Wno-CASEINCOMPLETE -Wno-PINCONNECTEMPTY -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-UNOPTFLAT \
-        -GRELEASE_PH=5 --top-module tb -Mdir "$O/obj" -o tb \
+        -GRELEASE_PH=4 --top-module tb -Mdir "$O/obj" -o tb \
         $R/rtl/peripheral/sdram_tdm.sv $R/sim/sdram_tdm/sdram_chk.sv $R/rtl/video/v9968_link.sv \
         $R/rtl/video/v9968/*.v $R/rtl/video/v9968_cmdwait.sv \
         $R/rtl/video/geo3d/geo3d_bus.v $R/rtl/video/geo3d/geo3d_engine.v $R/rtl/video/geo3d/geo3d_core.v \

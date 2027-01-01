@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+#  The distances MSX1.sdc allows between clk_vdp and clk_sdram (set_max_delay 7.76 both ways),
+#  measured on the running V9968: no register of the crossing may change less than 7.76 ns before
+#  an edge that samples it (edge_probe.sv).  The control is the read hand-over as it was until
+#  2026-12-31 (TDM_MUT_VLATE), whose words and strobe rise 3.88 ns before the V9968's edge.
+#  The V9968's reset release (rel) has the same rule: 11.64 ns with RELEASE_PH 4, 3.88 with the
+#  5 used until then (the control build has both).
+#  OUT=<dir>
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd); R=$HERE/../..
+. "$R/tools/env.sh"
+O=${OUT:-$SCRATCH/v9968_edge.$$}; mkdir -p "$O"
+build() {
+    local n=$1; shift; rm -rf "$O/$n"
+    verilator --binary --timing -j "${J:-4}" -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-DECLFILENAME -Wno-TIMESCALEMOD \
+        -Wno-CASEINCOMPLETE -Wno-PINCONNECTEMPTY -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-UNOPTFLAT \
+        "$@" --top-module tb -Mdir "$O/$n" -o tb \
+        $R/rtl/peripheral/sdram_tdm.sv $HERE/../sdram_tdm/sdram_chk.sv $R/rtl/video/v9968_link.sv \
+        $R/rtl/video/v9968/*.v $R/rtl/video/v9968_cmdwait.sv $HERE/tb_v9968_vram.sv $HERE/edge_probe.sv > "$O/$n.build.log" 2>&1
+    [ -x "$O/$n/tb" ] || echo "BUILD FAIL $n: $(grep -m2 %Error "$O/$n.build.log")"
+}
+build new -GRELEASE_PH=4 & build old -DTDM_MUT_VLATE -GRELEASE_PH=5 & wait
+for n in new old; do "$O/$n/tb" +m128=1 +ms=20 +bytes=1024 > "$O/$n.log" 2>&1 & done; wait
+fail=0
+for n in new old; do
+    echo "$n: $(grep -h 'VRAM RESULT' "$O/$n.log")"; grep -h EDGE "$O/$n.log" | sed 's/^/  /'
+    grep -q "VRAM RESULT PASS" "$O/$n.log" || { echo "  FAIL: $n does not run"; fail=1; }
+done
+far() {   # every distance of the crossing is there and >= 7.76
+    local v; v=$(grep -h EDGE "$O/$1.log" | grep -oE '(v_rdata|v_rvalid|rel|valid|addr|we|wdata|mask) [0-9.]+' | sort -u)
+    [ "$(echo "$v" | wc -l)" -eq 8 ] && echo "$v" | awk '$2+0 < 7.759 {bad=1} END{exit bad}'
+}
+far new || { echo "  FAIL: a register of the crossing changes less than 7.76 ns before its sampling edge"; fail=1; }
+grep -q 'EDGE release ns: rel 3.88' "$O/old.log" || { echo "  FAIL: RELEASE_PH 5 is not the 3.88 ns release (negative control broken)"; fail=1; }
+far old && { echo "  FAIL: the old hand-over passes (negative control broken)"; fail=1; }
+[ $fail -eq 0 ] && echo "RESULT PASS: 7.76 ns both ways, the old hand-over has 3.88" || echo "RESULT FAIL"
+exit $fail

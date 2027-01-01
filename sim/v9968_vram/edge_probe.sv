@@ -55,6 +55,11 @@ module edge_probe;
         upd(dmin_rd, t_rd); upd(dmin_rv, t_rv); upd(dmin_or, t_or);
         if (tb.dut.v_rvalid) n_rd++;
     end
+    //  the V9968's reset release: rel's rise to the clk_vdp edge that takes it
+    realtime t_rel = -1e9, d_rel = -1.0;
+    always @(posedge tb.link.rel) t_rel = $realtime;
+    always @(posedge tb.clk_vdp) if (tb.link.rel && !tb.link.vdp_reset_n && d_rel < 0 && $realtime > t_rel) d_rel = $realtime - t_rel;
+    final $display("EDGE release ns: rel %.2f", d_rel/1000.0);
     final $display("EDGE reads %0d | min launch->capture ns: v_rdata %.2f v_rvalid %.2f (ord_any %.2f)",
         n_rd, dmin_rd/1000.0, dmin_rv/1000.0, dmin_or/1000.0);
     final $display("EDGE boundaries %0d with-request %0d launches %0d off-shared-edge %0d | min launch->capture ns: valid %.2f addr %.2f we %.2f wdata %.2f mask %.2f",

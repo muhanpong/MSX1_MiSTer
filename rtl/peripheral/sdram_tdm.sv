@@ -881,9 +881,17 @@ always @(posedge clk) begin
         end
         //  both V words: word0 is in dq_p, word1 half a clock behind it in dq_n2.  Waiting for
         //  word1 in dq_p (cycle 11) left the V9968 3.88 ns
+`ifndef TDM_MUT_VLATE
         ps[10]: if (vs_v && !vs_we) v_rdata <= {dq_n2, dq_p};
+`endif
         default: ;
         endcase
+`ifdef TDM_MUT_VLATE
+        //  the hand-over until 2026-12-31: word1 and v_rvalid on the frame boundary
+        if (ps[10] && vs_v && !vs_we) v_rdata[15:0] <= dq_p;
+        v_rvalid <= ps[11] && vs_v && !vs_we;
+        if (ps[11] && vs_v && !vs_we) v_rdata[31:16] <= dq_p;
+`endif
 
         // ── G1: decide in cycle 2, ACT 4, READ 7 / WRITE 9, mask 10 ───────────
         // ── G2: decide in cycle 6, ACT 8, READ 11 / WRITE 1, mask 2 ───────────

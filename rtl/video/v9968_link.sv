@@ -21,8 +21,9 @@
 //      starts its first frame on an edge where v_go is high.
 //  (b) the V9968's reset is released on a fixed TDM cycle, RELEASE_PH, after the
 //      frames run; its timing generator then keeps the phase for ever (16-clock VRAM
-//      slot period = 2 frames).  RELEASE_PH is found by sim/v9968_vram (exactly one
-//      value of 12 must pass; the other 11 are the negative controls).
+//      slot period = 2 frames).  RELEASE_PH is found by sim/v9968_vram: 4 and 5 meet
+//      the same clk_vdp edge and pass, the other ten are the negative controls.  4 is
+//      a shared edge, 11.64 ns before the V9968 takes it (5: 3.88 ns).
 //
 //  Monitors (clk_sdram): mon_drop counts frame boundaries where v_req was up and the
 //  V slot did not take it (refresh owned the slot); mon_mis counts boundaries where

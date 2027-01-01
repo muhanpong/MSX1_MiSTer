@@ -23,7 +23,7 @@ module altddio_out #(parameter extend_oe_disable = "OFF", intended_device_family
     assign dataout = outclock ? datain_h : datain_l;
 endmodule
 
-module tb #(parameter int RELEASE_PH = 5);
+module tb #(parameter int RELEASE_PH = 4);
     logic clk_sdram = 1, clk_vdp = 1;     // rising together every 23.28 ns, as the PLL outputs
     always #3880 clk_sdram = ~clk_sdram;
     always #5820 clk_vdp   = ~clk_vdp;

@@ -24,7 +24,7 @@ P
 build() {  # name v9968-dir
     verilator --binary --timing -j 4 -Wno-fatal -Wno-WIDTH -Wno-UNUSED -Wno-DECLFILENAME -Wno-TIMESCALEMOD \
         -Wno-CASEINCOMPLETE -Wno-PINCONNECTEMPTY -Wno-MULTIDRIVEN -Wno-BLKANDNBLK -Wno-UNOPTFLAT \
-        -GRELEASE_PH=5 --top-module tb -Mdir "$O/b_$1" -o tb \
+        -GRELEASE_PH=4 --top-module tb -Mdir "$O/b_$1" -o tb \
         $R/rtl/peripheral/sdram_tdm.sv $R/sim/sdram_tdm/sdram_chk.sv $R/rtl/video/v9968_link.sv \
         $2/*.v $R/rtl/video/v9968_cmdwait.sv $HERE/tb_v9968_vram.sv > "$O/$1.build.log" 2>&1
 }

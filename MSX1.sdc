@@ -269,4 +269,7 @@ if {[get_collection_size $v99_req] > 0} {
     set_max_delay -from $v99_req -to [get_registers {*sdram_tdm:sdram|*}] 7.760
     set_max_delay -from [get_registers {*sdram_tdm:sdram|v_rdata[*]* *sdram_tdm:sdram|v_rvalid*}] \
                   -to [get_clocks {emu|pll|pll_inst|altera_pll_i|general[2].gpll~PLL_OUTPUT_COUNTER|divclk}] 7.760
+    # The V9968's reset: rel rises on a shared edge (RELEASE_PH 4) and is taken 11.64 ns later.
+    # Going into reset it may fall on any edge; one clk_vdp more or less does not matter there.
+    set_max_delay -from [get_registers {*v9968_link:v99_link|rel*}] -to [get_registers {*v9968_link:v99_link|vdp_reset_n*}] 7.760
 }
