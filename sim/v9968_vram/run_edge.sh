@@ -5,6 +5,8 @@
 #  2026-12-31 (TDM_MUT_VLATE), whose words and strobe rise 3.88 ns before the V9968's edge.
 #  The V9968's reset release (rel) has the same rule: 11.64 ns with RELEASE_PH 4, 3.88 with the
 #  5 used until then (the control build has both).
+#  The other side (set_min_delay -3.88): the request registers stand still for 3.88 ns or more
+#  after the edge that samples them; after the shared edge they do not (control).
 #  A third build starts the frames one clk_sdram early (V99_MUT_GO): it must not pass either.
 #  OUT=<dir>
 set -u
@@ -32,6 +34,11 @@ far() {   # every distance of the crossing is there and >= 7.76
     local v; v=$(grep -h EDGE "$O/$1.log" | grep -oE '(v_rdata|v_rvalid|rel|t_geo|valid|addr|we|wdata|mask) [0-9.]+' | sort -u)
     [ "$(echo "$v" | wc -l)" -eq 9 ] && echo "$v" | awk '$2+0 < 7.759 {bad=1} END{exit bad}'
 }
+kept() {  # $1 = after the boundary | shared edge:   the request registers stand still for 3.88 ns
+    grep -h 'EDGE kept' "$O/$1.log" | grep -oE "$2:? [0-9.]+" | awk '{v=$NF} END{exit !(NR==1 && v+0 >= 3.879)}'
+}
+kept new boundary || { echo "  FAIL: a request register changes less than 3.88 ns after the edge that samples it"; fail=1; }
+kept new "shared edge" && { echo "  FAIL: the shared edge also keeps them (control broken)"; fail=1; }
 far new || { echo "  FAIL: a register of the crossing changes less than 7.76 ns before its sampling edge"; fail=1; }
 grep -q 'EDGE release ns: rel 3.88' "$O/old.log" || { echo "  FAIL: RELEASE_PH 5 is not the 3.88 ns release (negative control broken)"; fail=1; }
 echo "go:  $(grep -hm1 'VRAM RESULT' "$O/go.log")"; grep -h EDGE "$O/go.log" | sed 's/^/  /'

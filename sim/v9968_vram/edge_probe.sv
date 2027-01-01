@@ -29,6 +29,18 @@ module edge_probe;
         realtime d = $realtime - t;
         if (d < m) m = d;
     endfunction
+    //  ... and the time from a boundary edge to the next change of any of them (set_min_delay
+    //  -3.88).  kept_10 is the control: the same from the edge before the boundary, the shared
+    //  one, where they do change (0).
+    realtime t_b11 = -1e9, t_b10 = -1e9, dmin_keep = 1e9, dmin_keep10 = 1e9;
+    always @(posedge tb.clk_sdram) begin
+        if (tb.dut.ps[11]) t_b11 = $realtime;
+        if (tb.dut.ps[10]) t_b10 = $realtime;
+    end
+    always @(`VI.ff_vram_valid, `VI.ff_vram_address, `VI.ff_vram_write, `VI.ff_vram_wdata, `VI.ff_vram_wdata_mask) begin
+        upd(dmin_keep, t_b11); #1; upd(dmin_keep10, t_b10);
+    end
+    final $display("EDGE kept ns: after the boundary %.2f (control, after the shared edge: %.2f)", dmin_keep/1000.0, dmin_keep10/1000.0);
     always @(posedge tb.clk_sdram) if (tb.dut.ps[11]) begin
         //  sampled before this edge's own updates: the value the boundary flops take
         n_bound++;

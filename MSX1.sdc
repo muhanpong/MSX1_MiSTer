@@ -272,10 +272,9 @@ set_false_path -to [get_registers {*debug_overlay:u_overlay|*_sync[0] *debug_ove
 # v_addr / v_we / v_wdata / v_be) is the clk_sdram edge 7.76 ns after a shared rising
 # edge, and the V9968 launches its request on shared edges.  TimeQuest takes the closer
 # edge pair of the 2:3 ratio (3.88 ns), which these paths never use.  Measured
-# (sim/v9968_vram/edge_probe.sv, RELEASE_PH 5, CPU / display / LRMM runs, 100k
-# requests): every source change is 7.76 ns (bench 5.82 + its 1.94 ns clock offset)
-# before the boundary that reads it, never 3.88.  Not a multicycle: -end 2 would allow
-# 11.64 ns; the real budget is one clk_sdram period.
+# (sim/v9968_vram/run_edge.sh, a gate): every source change is 7.76 ns before the boundary
+# that reads it, never 3.88.  Not a multicycle: -end 2 would allow 11.64 ns; the real
+# budget is one clk_sdram period.  If the clocks or the frame ever change, measure again.
 # The reverse path since 2026-12-31: v_rdata and v_rvalid change on shared edges, v_rvalid
 # falls 7.76 ns before one, so the V9968 (every edge of clk_vdp) sees neither closer than
 # 7.76 ns after a change (edge_probe.sv: data 11.64, v_rvalid 7.76).  Until then v_rvalid and
@@ -283,6 +282,11 @@ set_false_path -to [get_registers {*debug_overlay:u_overlay|*_sync[0] *debug_ove
 set v99_req [get_registers -nowarn {*u_vram_interface|ff_vram_valid* *u_vram_interface|ff_vram_address[*]* *u_vram_interface|ff_vram_write* *u_vram_interface|ff_vram_wdata[*]* *u_vram_interface|ff_vram_wdata_mask[*]*}]
 if {[get_collection_size $v99_req] > 0} {
     set_max_delay -from $v99_req -to [get_registers {*sdram_tdm:sdram|*}] 7.760
+    # Too early: the boundary reads them 7.76 ns after the shared edge, and the next clk_vdp
+    # edge is 3.88 ns after that.  TimeQuest checks against the shared edge itself (0 ns),
+    # where sdram_tdm reads none of them: one bit 0.11 ns short failed a whole fit
+    # (SEED 44, 2027-01-01).  edge_probe.sv "kept" measures the distance.
+    set_min_delay -from $v99_req -to [get_registers {*sdram_tdm:sdram|*}] -3.880
     set_max_delay -from [get_registers {*sdram_tdm:sdram|v_rdata[*]* *sdram_tdm:sdram|v_rvalid*}] \
                   -to [get_clocks {emu|pll|pll_inst|altera_pll_i|general[2].gpll~PLL_OUTPUT_COUNTER|divclk}] 7.760
     # The V9968's reset: rel rises on a shared edge (RELEASE_PH 4) and is taken 11.64 ns later.
