@@ -101,8 +101,10 @@ module sdram_tdm
 
     // VRAM: one 32-bit access per frame.  Present v_req with the rest before the
     // frame boundary (sampled at the edge that ends cycle 11); v_grant says this
-    // frame took it (0 = refresh owned the slot, ask again).  Read data arrives
-    // with v_rvalid; word0 (column 2n) is v_rdata[15:0].
+    // frame took it (0 = refresh owned the slot, ask again).  Read data and v_rvalid
+    // come on the edge ending cycle 10, the one clk_vdp shares (v_go), and stay: the
+    // data for a frame, v_rvalid for two clocks, so that the V9968 samples both on its
+    // next edge, 11.64 ns later.  word0 (column 2n) is v_rdata[15:0].
     input             v_req,
     input             v_we,
     input      [19:0] v_addr,      // 32-bit word address, 4 MB (16 banks of 256 KB, R#28-R#30)
@@ -328,6 +330,14 @@ typedef struct packed {
 } gslot_t;
 gslot_t g1, g2;                  // decided at cycle 2 / 6, issued from 4 / 8
 gslot_t rt;                      // the retry of a voided G2 read
+//  The decision (cycle 2 / 6) leaves only WHO: gsel, one-hot.  The access itself is taken in
+//  the next cycle (3 / 7), when the ACT needs it, from the same registers: nothing moves them
+//  between the two edges (a channel's address changes on a new request edge only, and the
+//  picked channel has none before its ready; rt changes in cycle 11; cand_l is a clock behind).
+//  With the access on the decision edge, 100-odd flops of g1 / g2 hung off the whole arbiter.
+reg  [4:0] gsel = 5'd0;          // {ch4, ch3, ch1, rt, ch2}
+reg  [4:0] gdrop = 5'd0;         // that access is a write to the index being looked up
+gslot_t    gnew;
 loc_t   ch2_hl;                      // the latest CPU request's location (bank reservation)
 reg     ch2_bv = 1'b0, ch2_brnw;      // ch2 queue, second entry
 reg [26:0] ch2_baddr;
@@ -346,8 +356,9 @@ reg [1:0] prev_b;                //   ... and this bank
 //  the ACT, one edge after the pick (sdram.sv dropped on the pick itself), so on that edge
 //  the queue is already empty, c_we not yet up and the line still valid -- an R800
 //  LD (HL),A / LD A,(HL) read the old byte (sim/sdram_tdm +r800wr, 2026-10-14).
-wire          c_drop_due = (ps[3] && g1.v && !g1.rnw && g1.word[CW-1:0] == c_pidx)
-                         | (ps[7] && g2.v && !g2.rnw && g2.word[CW-1:0] == c_pidx);
+//  (the index compare is made in the cycle before, per channel: c_pidx has been still for
+//  three clocks when c_pend3 is up)
+wire          c_drop_due = (ps[3] | ps[7]) && |(gsel & gdrop);
 `ifndef TDM_MUT_DROPGAP     // negative control: the gap open
 assign c2_hit_now = c_pend3 && c_hit_q && ~ch2_rq && ~ch2_bv && ~(c_we && c_waddr == c_pidx) && ~c_drop_due;
 `else
@@ -495,6 +506,19 @@ always @(posedge clk) begin
     c2_l      <= gmap(ch2_rq ? ch2_addr_1 : ch2_caddr, m128, m64);
 end
 always_comb begin
+    gslot_t c [0:4];
+    c[0] = '{v:1'b1, ch:2'd1, rnw:ch2_rnw_1, a0:ch2_addr_1[0], din:ch2_din_1, word:ch2_addr_1[26:1], l:cand_l[0]};
+    c[1] = rt;
+    c[2] = '{v:1'b1, ch:2'd0, rnw:ch1_rnw_1, a0:ch1_addr_1[0], din:ch1_din_1, word:ch1_addr_1[26:1], l:cand_l[1]};
+    c[3] = '{v:1'b1, ch:2'd2, rnw:ch3_rnw_1, a0:ch3_addr_1[0], din:ch3_din_1, word:ch3_addr_1[26:1], l:cand_l[2]};
+    c[4] = '{v:1'b1, ch:2'd3, rnw:ch4_rnw_1, a0:ch4_addr_1[0], din:ch4_din_1, word:ch4_addr_1[26:1], l:cand_l[3]};
+    gnew = '0;
+    for (int i = 0; i < 5; i++) gnew = gnew | (c[i] & {$bits(gslot_t){gsel[i]}});
+end
+always @(posedge clk) gdrop <= {!ch4_rnw_1 && ch4_addr_1[CW:1] == c_pidx, !ch3_rnw_1 && ch3_addr_1[CW:1] == c_pidx,
+                                !ch1_rnw_1 && ch1_addr_1[CW:1] == c_pidx, 1'b0,
+                                !ch2_rnw_1 && ch2_addr_1[CW:1] == c_pidx};
+always_comb begin
     logic sens, b0, b1, rsv, hold;
     loc_t hl;
     // G1 (decided in cycle 2) is sensitive when V reads this frame; G2 (cycle 6)
@@ -580,7 +604,7 @@ end
 reg [15:0] init_cnt = INIT_CYCLES[15:0] + 16'd200;
 
 always @(posedge clk) begin
-    gslot_t pick;
+    logic [4:0] sel;
     logic   took;
     loc_t   vl;
     logic [1:0] due_old;
@@ -589,7 +613,7 @@ always @(posedge clk) begin
     ch2_req_s <= ch2_req;
     ch1_req_1 <= ch1_req; ch2_req_1 <= ch2_rqv; ch3_req_1 <= ch3_req; ch4_req_1 <= ch4_req;
     c_we     <= 1'b0;
-    v_rvalid <= 1'b0;
+    v_rvalid <= run && (ps[10] || ps[11]) && vs_v && !vs_we;
     command  <= CMD_NOP;
 
     // requests (sdram.sv semantics), except that ready falls AT the request edge.
@@ -732,7 +756,7 @@ always @(posedge clk) begin
         if (init_cnt == 0 && v_go) begin
             run <= 1'b1; ph <= 4'd0; ps <= 12'd1;
             ch1_ready <= 1; ch2_ready <= 1; ch3_ready <= 1; ch4_ready <= 1;
-            g1.v <= 0; g2.v <= 0; prev_v <= 0; vs_v <= 0; v_grant <= 0;
+            g1.v <= 0; g2.v <= 0; gsel <= 0; prev_v <= 0; vs_v <= 0; v_grant <= 0;
             rt_v <= 0; g2_void <= 0;           // (rt_go follows rt_v at cycle 1)
             //  rf_vcnt starts a little in: the model (and the chip) count from the mode
             //  register, ~100 clocks before the first frame (as rf_cnt[0] does)
@@ -855,53 +879,44 @@ always @(posedge clk) begin
                 dq_out <= vs_wdata[31:16]; dq_oe <= 1'b1;
             end
         end
-        ps[10]: if (vs_v && !vs_we) v_rdata[15:0] <= dq_p;   // V word0
+        //  both V words: word0 is in dq_p, word1 half a clock behind it in dq_n2.  Waiting for
+        //  word1 in dq_p (cycle 11) left the V9968 3.88 ns
+        ps[10]: if (vs_v && !vs_we) v_rdata <= {dq_n2, dq_p};
         default: ;
         endcase
-        //  V word1 at the edge ending cycle 11 -- the one that also makes the next
-        //  V decision, so it reads this frame's vs_* (they change on this edge)
-        if (ps[11] && vs_v && !vs_we) begin v_rdata[31:16] <= dq_p; v_rvalid <= 1'b1; end
 
         // ── G1: decide in cycle 2, ACT 4, READ 7 / WRITE 9, mask 10 ───────────
         // ── G2: decide in cycle 6, ACT 8, READ 11 / WRITE 1, mask 2 ───────────
         if (ps[2] || ps[6]) begin
-            pick = '0;
-            if      (cand_ok[0]) begin pick.v = 1; pick.ch = 2'd1; pick.rnw = ch2_rnw_1; pick.a0 = ch2_addr_1[0];
-                                       pick.din = ch2_din_1; pick.word = ch2_addr_1[26:1]; pick.l = cand_l[0]; end
-            else if (rt_ok)      begin pick = rt; end
-            else if (cand_ok[1]) begin pick.v = 1; pick.ch = 2'd0; pick.rnw = ch1_rnw_1; pick.a0 = ch1_addr_1[0];
-                                       pick.din = ch1_din_1; pick.word = ch1_addr_1[26:1]; pick.l = cand_l[1]; end
-            else if (cand_ok[2]) begin pick.v = 1; pick.ch = 2'd2; pick.rnw = ch3_rnw_1; pick.a0 = ch3_addr_1[0];
-                                       pick.din = ch3_din_1; pick.word = ch3_addr_1[26:1]; pick.l = cand_l[2]; end
-            else if (cand_ok[3]) begin pick.v = 1; pick.ch = 2'd3; pick.rnw = ch4_rnw_1; pick.a0 = ch4_addr_1[0];
-                                       pick.din = ch4_din_1; pick.word = ch4_addr_1[26:1]; pick.l = cand_l[3]; end
+            sel = 5'd0;
+            if      (cand_ok[0]) sel[0] = 1'b1;
+            else if (rt_ok)      sel[1] = 1'b1;
+            else if (cand_ok[1]) sel[2] = 1'b1;
+            else if (cand_ok[2]) sel[3] = 1'b1;
+            else if (cand_ok[3]) sel[4] = 1'b1;
+            gsel <= sel;
             //  chN_saved_a0 is taken with the data (read capture below), not here: on
             //  this edge it hung off the whole cand_ok cone (ch2_saved_a0 <- ps -0.130 ns
             //  on the 13e72cd fit, 2026-10-20), and a0 and data now change together
             if (rt_ok) rt_v <= 1'b0;             // (rt_ok excludes a CPU request: cand_ok[0] is 0)
-            if (pick.v && !rt_ok) begin
-                case (pick.ch)
-                    2'd0: begin ch1_rq <= 0; ch1_ready <= 0; end
-                    2'd1: begin ch2_rq <= 0; ch2_ready <= 0; end
-                    2'd2: begin ch3_rq <= 0; ch3_ready <= 0; end
-                    2'd3: begin ch4_rq <= 0; ch4_ready <= 0; end
-                endcase
-            end
-            if (ps[2]) g1 <= pick; else g2 <= pick;
-            prev_v <= pick.v;
-            if (pick.v) begin prev_c <= pick.l.c; prev_b <= pick.l.b; end
+            if (sel[0]) begin ch2_rq <= 0; ch2_ready <= 0; end
+            if (sel[2]) begin ch1_rq <= 0; ch1_ready <= 0; end
+            if (sel[3]) begin ch3_rq <= 0; ch3_ready <= 0; end
+            if (sel[4]) begin ch4_rq <= 0; ch4_ready <= 0; end
+        end
+        if (ps[3]) g1 <= gnew;
+        if (ps[7]) g2 <= gnew;
+        if (ps[3] || ps[7]) begin
+            prev_v <= gnew.v;
+            if (gnew.v) begin prev_c <= gnew.l.c; prev_b <= gnew.l.b; end
         end
 
         // ACT (cycles 4, 8) and the cache drop for a write (by index, as sdram.sv)
         //  ACT; a write drops its cache line here (by index, as sdram.sv) -- the
         //  read fills come in cycles 2 and 6, so the port is free in 3 and 7
-        if (ps[3] && g1.v) begin
-            command <= CMD_ACT; chip <= g1.l.c; ba_i <= g1.l.b; a_i <= g1.l.r;
-            if (!g1.rnw) begin c_we <= 1; c_waddr <= g1.word[CW-1:0]; c_wdata <= '0; end
-        end
-        if (ps[7] && g2.v) begin
-            command <= CMD_ACT; chip <= g2.l.c; ba_i <= g2.l.b; a_i <= g2.l.r;
-            if (!g2.rnw) begin c_we <= 1; c_waddr <= g2.word[CW-1:0]; c_wdata <= '0; end
+        if ((ps[3] || ps[7]) && gnew.v) begin
+            command <= CMD_ACT; chip <= gnew.l.c; ba_i <= gnew.l.b; a_i <= gnew.l.r;
+            if (!gnew.rnw) begin c_we <= 1; c_waddr <= gnew.word[CW-1:0]; c_wdata <= '0; end
         end
         // READ (cycles 7, 11)
         if (ps[6] && g1.v && g1.rnw) begin

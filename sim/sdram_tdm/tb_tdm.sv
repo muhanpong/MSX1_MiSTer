@@ -328,7 +328,7 @@ module tb;
     logic [31:0] vref [int];
     int vdone = 0, vreads = 0, vden = 0;
     //  expected V reads in grant order: the result of one frame's read can arrive
-    //  on the edge that grants the next (v_rvalid at the frame boundary)
+    //  on the edge that grants the next (v_rvalid is up in cycles 11 and 0)
     logic [31:0] vexp_q [$];
     logic [19:0] vexpa_q [$];
     task automatic vagent();
@@ -375,7 +375,15 @@ module tb;
             @(negedge clk);
         end
     endtask
-    always @(posedge clk) if (v_rvalid) begin
+    //  v_rvalid is up for two clocks, with the data still on both: clk_vdp samples between them
+    logic rv_d = 1'b0, rv_dd = 1'b0; logic [31:0] rd_d;
+    always @(posedge clk) begin
+        rv_d <= v_rvalid; rv_dd <= rv_d; rd_d <= v_rdata;
+        if (rv_d && v_rvalid && v_rdata !== rd_d) fail("v_rdata moved while v_rvalid is up");
+        if (rv_d && !v_rvalid && !rv_dd) fail("v_rvalid up for one clock only");
+        if (rv_d && rv_dd && v_rvalid) fail("v_rvalid up for more than two clocks");
+    end
+    always @(posedge clk) if (v_rvalid && !rv_d) begin
         #1;
         if (vexp_q.size() == 0) fail("v_rvalid with no read outstanding");
         else begin

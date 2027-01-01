@@ -8,10 +8,12 @@
 //  PLL and share an edge every 23.28 ns (3 clk_sdram = 2 clk_vdp).  If
 //    (a) every frame boundary is the clk_sdram edge 7.76 ns after a shared edge, and
 //    (b) the V9968 issues its requests on shared edges, one clk_sdram before a boundary,
-//  then the boundary samples vram_valid 7.76 ns after it was launched, and v_rvalid,
-//  launched 12 clk_sdram later, is sampled by the V9968 on its edge 3.88 ns after
-//  that -- the same edge on which it sampled ip_sdram's rdata_en.  No added latency,
-//  no handshake: v_req = vram_valid, vram_rdata_en = v_rvalid.
+//  then the boundary samples vram_valid 7.76 ns after it was launched, and the V9968
+//  samples the answer on its edge 3.88 ns after the next boundary -- the same edge on
+//  which it sampled ip_sdram's rdata_en.  sdram_tdm has both words one clk_sdram before
+//  that boundary, on the shared edge, and holds them: 11.64 ns to the V9968 (3.88 until
+//  2026-12-31, when the second word was still awaited).  No added latency, no handshake:
+//  v_req = vram_valid, vram_rdata_en = v_rvalid.
 //
 //  (a) v_go: t_vdp toggles on every clk_vdp edge; sampled on clk_sdram it repeats
 //      its previous sample exactly on a shared edge (the sample there is the

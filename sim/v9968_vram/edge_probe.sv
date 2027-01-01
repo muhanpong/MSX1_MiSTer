@@ -19,7 +19,7 @@ module edge_probe;
         if (`VI.ff_vram_wdata_mask !== p_mask)  t_mask  = $realtime;
         if (`VI.ff_vram_valid && !p_valid) begin
             n_launch++;
-            //  shared edge: t mod 23.28 ns == 0 (both clocks rise at t = 0 in this bench)
+            //  shared edge: t mod 23.28 ns, both clocks rising together in the bench
             if ((longint'($realtime - 1) % 64'd23280) != 0) n_launch_off++;
         end
         p_valid = `VI.ff_vram_valid; p_addr = `VI.ff_vram_address; p_we = `VI.ff_vram_write;
@@ -38,6 +38,25 @@ module edge_probe;
             upd(dmin_wd, t_wd); upd(dmin_mask, t_mask);
         end else upd(dmin_valid, t_valid);
     end
+    //  The other way (2026-12-31): v_rdata and v_rvalid into the V9968.  Time since each last
+    //  changed at every clk_vdp edge, whether or not that edge uses it: 7.76 ns in MSX1.sdc is
+    //  right only if none is ever less.  ord_any is the control: an ordinary clk_sdram
+    //  register (dq_p) is seen 3.88 ns after a change.
+    realtime t_rd = -1e9, t_rv = -1e9, t_or = -1e9, dmin_rd = 1e9, dmin_rv = 1e9, dmin_or = 1e9;
+    longint  n_rd = 0; logic [31:0] p_rd; logic p_rv; logic [15:0] p_or;
+    always @(posedge tb.clk_sdram) begin
+        #1;
+        if (tb.dut.v_rdata  !== p_rd) t_rd = $realtime;
+        if (tb.dut.v_rvalid !== p_rv) t_rv = $realtime;
+        if (tb.dut.dq_p     !== p_or) t_or = $realtime;
+        p_rd = tb.dut.v_rdata; p_rv = tb.dut.v_rvalid; p_or = tb.dut.dq_p;
+    end
+    always @(posedge tb.clk_vdp) begin
+        upd(dmin_rd, t_rd); upd(dmin_rv, t_rv); upd(dmin_or, t_or);
+        if (tb.dut.v_rvalid) n_rd++;
+    end
+    final $display("EDGE reads %0d | min launch->capture ns: v_rdata %.2f v_rvalid %.2f (ord_any %.2f)",
+        n_rd, dmin_rd/1000.0, dmin_rv/1000.0, dmin_or/1000.0);
     final $display("EDGE boundaries %0d with-request %0d launches %0d off-shared-edge %0d | min launch->capture ns: valid %.2f addr %.2f we %.2f wdata %.2f mask %.2f",
         n_bound, n_req, n_launch, n_launch_off, dmin_valid/1000.0, dmin_addr/1000.0, dmin_we/1000.0, dmin_wd/1000.0, dmin_mask/1000.0);
 endmodule
