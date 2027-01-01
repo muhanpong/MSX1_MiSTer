@@ -121,6 +121,17 @@ never merged back (about 700 commits apart); take single fixes by hand.
      MoonSound in the V9958 and V9990 cores: all three are `MSX1` and share `MSX1.CFG`.
    - 59 and 117 may hold a 1 from old options, so both rows can come up set after the update: look once.
    - Status bits left: only 45, and that one is not usable. The next option has to replace one.
+   - **Timing of clk_sdram and clk_vdp** (the user's OK, 2027-01-01): the arbiter picks in one clock and
+     issues in the next, the V9968 gets its words, its reset and the shared-edge mark with 7.76 to
+     11.64 ns instead of 3.88, the loader's data has two clocks. What, why, and the controls:
+     `docs/sdram_tdm_design.md` 16. `MSX1.sdc` now has exceptions that are only right for this frame and
+     these clocks: `sim/v9968_vram/run_edge.sh` (in `run_gates.sh`) measures them; run it after any change
+     to the frame, the PLL or `RELEASE_PH`. Seeds: "rbf builds in the cloud" below. Not board-tested:
+     everything uses the SDRAM, so look at the boot, a large ROM, V9968 titles and MoonSound.
+   - Open, found on the way: `sim/fullsys/vprobe/run.sh` wants `mut_nowait` (a turbo Z80 that does not wait
+     for the V9968) to FAIL, but with the C-BIOS MSX2 pack it passes, on the code before the timing
+     work (c9879e35) as well. In October (FS-A1FX pack) one wrong byte gave it away. The probe needs a
+     phase that reads port 98h back to back at 21.48 MHz; until then it does not prove the wait.
 
 Facts worth knowing before touching the V9968:
 - Its line interrupt window is screen lines -1..233 whatever the mode (`vdp_timing_control_ssg.v`
@@ -157,7 +168,7 @@ Setup. Checked on 2026-12-21 from a clean clone (Verilator 5.052, GHDL 6.0, node
     builds and passes them (`git clone --depth 1 -b v5.052 https://github.com/verilator/verilator`;
     apt `autoconf flex bison help2man libfl-dev`; `autoconf && ./configure --prefix=<dir> && make
     -j && make install`, about 6 minutes on 4 cores). With it and the compile cap below,
-    `run_gates.sh` gave GATES PASS (all six) at 2192943 in about 45 minutes.
+    `run_gates.sh` gave GATES PASS (all six it had then) at 2192943 in about 45 minutes.
   - **apt's GHDL 4.1 declares `alu_q` twice in the T80s netlist**, so `rtl/cpu/cpuswap/sim/run.sh`
     and `sim/fullsys/prep.sh` (hence `tools/check_pins.sh`) fail. GHDL 6.0.0's release tarball
     works: `https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-ubuntu24.04-x86_64.tar.gz`.
@@ -256,6 +267,13 @@ TMPDIR=/tmp/qtmp Q=~/qshim REV=MSX1_V9968 ASM=1 SEED=42 tools/sdram128/compile.s
   +0.010, Fast +0.770 / +0.801. SEED 50 has +0.073 at Slow 100 C but -0.041 at Slow -40 C: no rbf.
   The other ten (44, 46, 48, 49, 51-55, 57) miss by 0.007 to 0.728 ns in clk_sdram or clk_vdp. With the
   new `ascal.vhd` the HDMI clock has +0.618 to +0.917 ns (Slow 100 C) in all twelve.
+- **With the timing work of 2026-12-31 (item 9) four seeds of five meet all four corners** (smallest setup
+  slack of the four): 44 +0.092, 46 +0.081, 52 +0.049, 56 +0.015; 51 misses by 0.048 ns in MoonSound's
+  mixer (`pc_r_sel` -> `pc_r_mul`, clk_sdram). Of the same five only 56 passed at 6cb1c2f3. 44 and 51
+  were fitted with the final `MSX1.sdc`, the other three without its last rule (`set_min_delay`), which
+  only drops a hold check. What is left is mostly the SDRAM pins (+0.05 to +0.11, hardly moves with the
+  seed), the wire `dq_n` -> `dq_n2` (56) and MoonSound's multipliers.
+- Judge hold as well as setup, in all four corners: two fits met every setup and missed hold by 0.1 to 0.5 ns.
 - At c3ba45b: SEED 41 -0.009 ns (clk_vdp, V9968 screen mode path: no rbf), SEED 42 +0.009 ns.
   `check_timing.sh` judges the default corner only (Slow 100 C); run the other three before a release. SEED 42 in the others: Slow -40 C
   setup -0.091 ns (HDMI clock), both Fast corners pass. Whether earlier releases met Slow -40 C is
