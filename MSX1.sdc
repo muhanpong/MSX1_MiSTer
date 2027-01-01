@@ -164,6 +164,22 @@ set_multicycle_path -hold  -end 5 \
 # and engine2 closes 128.86 MHz single-cycle (sdram128-study efddce8, +0.180 ns).
 # A relaxed path inside engine2 would hide exactly the kind of chain PIPE splits.
 
+# SDRAM ch1 (loader, .sav engines): the write data leaves clk21m registers together with
+# ch1_req and stays for a clk21m or longer; sdram_tdm takes it on the second clk_sdram edge
+# (ch1_rise).  Request, address and direction are taken on the first and stay single-cycle.
+# (sim/sdram_tdm presents the data only after the first edge; mutant TDM_MUT_CH1E.)
+set ch1_wdata [get_registers -nowarn {*sdram_tdm:sdram|ch1_din_1[*]*}]
+if {[get_collection_size $ch1_wdata] > 0} {
+    set_multicycle_path -setup -end 2 -from [get_clocks {emu|pll|pll_inst|altera_pll_i|general[1].gpll~PLL_OUTPUT_COUNTER|divclk}] -to $ch1_wdata
+    set_multicycle_path -hold  -end 1 -from [get_clocks {emu|pll|pll_inst|altera_pll_i|general[1].gpll~PLL_OUTPUT_COUNTER|divclk}] -to $ch1_wdata
+}
+
+# MoonSound's base address in SDRAM (pcm_rom_base) changes only while memory_upload loads a
+# pack or ROM, with the OPL4 held in reset (MSX1.sv reset_ms).  A value that stands still
+# cannot arrive too early: no hold check.  Setup stays.  (With ch1 relaxed above, the
+# fitter put some of its bits next to ch4_addr_1 and the hold check failed by 0.48 ns.)
+set_false_path -hold -from [get_registers {*memory_upload:memory_upload|pcm_rom_base[*]*}] -to [get_registers {*sdram_tdm:sdram|ch4_addr_1[*]*}]
+
 # ─── clk21m -> clk_sdram at 6:1 ──────────────────────────────────────────────
 #  With clk_sdram at 128.86 MHz the two clocks are an exact 6:1 and every
 #  single-cycle crossing gets one clk_sdram (7.76 ns, was 11.64).  The two

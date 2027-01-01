@@ -477,9 +477,9 @@ module tb;
    wire [15:0] v99_addr; wire [31:0] v99_wdata, v99_rdata; wire [3:0] v99_be;
    wire [15:0] v99_mon_drop, v99_mon_mis;
 `ifndef V99_RELPH
- `define V99_RELPH 5
+ `define V99_RELPH 4
 `endif
-   //  -DV99_RELPH=n: a negative control (sim/v9968_vram: only phase 5 works)
+   //  -DV99_RELPH=n: a negative control (sim/v9968_vram: 4 and 5 are one release slot, the rest fail)
    v9968_link #(.RELEASE_PH(`V99_RELPH)) v99_link (
       .clk_sdram(clk_sdram), .clk_vdp(clk_vdp), .clk_geo(clk_geo), .rst(reset), .sdram_run(v99_tdm_run),
       .tdm_ph(v99_tdm_ph), .v_go(v99_go), .vdp_reset_n(v99_reset_n),

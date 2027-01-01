@@ -75,6 +75,13 @@ module tb;
     wire         ch2_hit, ch2_rdtog, ch3_done, ch2_busy;
     wire  [15:0] ch4_dout16, ch4_dout16b;
 
+    //  ch1's write data has two clocks (MSX1.sdc -end 2): wrong until the first edge that sees
+    //  the request has passed
+    logic c1_seen = 0;
+    always @(posedge clk) c1_seen <= c_req[0];
+    wire         c1_bad  = c_req[0] & ~c1_seen;
+    wire   [7:0] c1_din  = c1_bad ? ~c_din[0] : c_din[0];
+
     logic        v_req = 0, v_we = 0;
     logic [19:0] v_addr = 0;
     logic [31:0] v_wdata = 0;
@@ -87,7 +94,7 @@ module tb;
         .SDRAM_DQ(DQ), .SDRAM_A(A), .SDRAM_DQML(DQML), .SDRAM_DQMH(DQMH), .SDRAM_BA(BA),
         .SDRAM_nCS(nCS), .SDRAM_nWE(nWE), .SDRAM_nRAS(nRAS), .SDRAM_nCAS(nCAS), .SDRAM_CKE(CKE),
         .SDRAM_CLK(SCLK),
-        .ch1_addr(c_addr[0]), .ch1_dout(c_dout[0]), .ch1_din(c_din[0]), .ch1_req(c_req[0]), .ch1_rnw(c_rnw[0]), .ch1_ready(c_ready[0]),
+        .ch1_addr(c_addr[0]), .ch1_dout(c_dout[0]), .ch1_din(c1_din), .ch1_req(c_req[0]), .ch1_rnw(c_rnw[0]), .ch1_ready(c_ready[0]),
         .ch2_addr(c_addr[1]), .ch2_dout(c_dout[1]), .ch2_din(c_din[1]), .ch2_req(c_req[1]), .ch2_rnw(c_rnw[1]), .ch2_ready(c_ready[1]),
         .ch2_rdtog(ch2_rdtog), .ch2_hit(ch2_hit), .ch2_busy(ch2_busy),
         .ch3_addr(c_addr[2]), .ch3_dout(c_dout[2]), .ch3_din(c_din[2]), .ch3_req(c_req[2]), .ch3_rnw(c_rnw[2]), .ch3_ready(c_ready[2]),

@@ -9,7 +9,7 @@
 #    mut_noint     msx.sv V99_MUT_NOINT: the V9968's interrupt never arrives  want FAIL
 #    sim/fullsys/vprobe/run.sh [pack.MSX] [ms]     env: OUT=<dir>
 #  RELEASE_PH sweep (2026-10-21, FS-A1FX, tdm128): 12 phases land on 8 release edges;
-#  only clk_vdp 40702 (phases 4 and 5) works.  sim/v9968_vram: only phase 5.
+#  only clk_vdp 40702 (phases 4 and 5) works, as in sim/v9968_vram.  Default 4 since 2026-12-31.
 set -u
 cd "$(dirname "$0")/../../.."
 PX=${1:-$HOME/data/MiSTer_build/MSX1_MiSTer/tools/CreateMSXpack/MSX/Panasonic/Panasonic FS-A1FX.MSX}

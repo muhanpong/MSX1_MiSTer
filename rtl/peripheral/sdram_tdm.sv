@@ -254,6 +254,7 @@ wire       ch2_rqv = ch2_req_s;
 wire       ch2_rqv = ch2_req;
 `endif
 reg        ch1_rq, ch2_rq, ch3_rq, ch4_rq;
+reg        ch1_rise = 1'b0;
 reg        ch1_rnw_1, ch2_rnw_1, ch3_rnw_1, ch4_rnw_1;
 reg [26:0] ch1_addr_1, ch2_addr_1, ch3_addr_1, ch4_addr_1;
 reg  [7:0] ch1_din_1, ch2_din_1, ch3_din_1, ch4_din_1;
@@ -624,11 +625,23 @@ always @(posedge clk) begin
     //  uploader saw the previous ready, sent the next byte over the pending one
     //  and the first was lost: BIOS word 04E6h read 00 in fullsys (2026-10-13).
     if (ch1_req & ~ch1_req_1) begin
-        ch1_rq <= 1; ch1_rnw_1 <= ch1_rnw; ch1_addr_1 <= ch1_addr; ch1_din_1 <= ch1_din;
+        ch1_rq <= 1; ch1_rnw_1 <= ch1_rnw; ch1_addr_1 <= ch1_addr;
 `ifndef TDM_MUT_RDY     // negative control: ready falls only at the pick
         ch1_ready <= 0;
 `endif
     end
+    //  The write data is taken one clock after the request edge: every ch1 master (loader,
+    //  .sav engines) sets it with the request on clk21m and holds it for at least one clk21m,
+    //  so it has two clocks (MSX1.sdc, -end 2), and the pick reads it a clock later still
+    //  (rq_d).  The loader's data mux was the longest clk21m -> clk_sdram path of most fits.
+    //  Not the request: a request one clock later misses its slot and each byte costs a
+    //  frame more (C-BIOS pack in fullsys: 28.1 ms instead of 19.1).
+    ch1_rise <= ch1_req & ~ch1_req_1;
+`ifdef TDM_MUT_CH1E     // negative control: taken at the request edge, as until 2026-12-31
+    if (ch1_req & ~ch1_req_1) ch1_din_1 <= ch1_din;
+`else
+    if (ch1_rise) ch1_din_1 <= ch1_din;
+`endif
     if (~ch2_rqv) ch2_hit_r <= 0;
     //  ch2 queue: the head is ch2_rq / ch2_*_1 (what the slots pick), behind it one
     //  more entry, ch2_b*.  A paced CPU writes with no completion handshake (msx.sv
